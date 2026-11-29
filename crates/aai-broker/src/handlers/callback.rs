@@ -34,13 +34,21 @@ pub struct CallbackQuery {
 }
 
 /// OAuth callback that completes the upstream login and mints a GA4GH Passport JWT.
-#[instrument(skip(state, headers))]
+///
+/// The query carries the authorization code and CSRF state, so it stays out of the
+/// span; only whether the IdP sent an error is recorded.
+#[instrument(skip(state, query, headers), fields(idp_error = query.error.is_some()))]
 pub async fn callback(
     State(state): State<Arc<AppState>>,
     Query(query): Query<CallbackQuery>,
     headers: HeaderMap,
 ) -> Result<Response, BrokerError> {
     if query.error.is_some() || query.code.is_none() || query.state.is_none() {
+        tracing::warn!(
+            reason = "idp_error_or_missing_code",
+            idp_error = query.error.as_deref().unwrap_or(""),
+            "login callback rejected"
+        );
         return Err(BrokerError::AuthenticationFailed);
     }
     if !state
@@ -56,7 +64,10 @@ pub async fn callback(
         .and_then(|value| value.to_str().ok())
         .and_then(parse_session_cookie)
         .and_then(|raw| state.sessions.parse_cookie_value(raw).ok())
-        .ok_or(BrokerError::AuthenticationFailed)?;
+        .ok_or_else(|| {
+            tracing::warn!(reason = "login_session_missing", "login callback rejected");
+            BrokerError::AuthenticationFailed
+        })?;
 
     validate_csrf_state(&session, query.state.as_deref().unwrap_or_default())?;
 
@@ -232,6 +243,7 @@ fn validate_csrf_state(
     returned_state: &str,
 ) -> Result<(), BrokerError> {
     if returned_state != session.csrf_state {
+        tracing::warn!(reason = "csrf_state_mismatch", "login callback rejected");
         return Err(BrokerError::AuthenticationFailed);
     }
     Ok(())
