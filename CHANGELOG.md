@@ -1,8 +1,20 @@
 # Changelog (workspace)
 
-Identity-plane hardening for institute production. Application crates remain at `0.1.0` (library semver); the **stack** release tag is `ga4gh-infra-v0.2.11` and Compose/GHCR image tags are **`0.2.11`**. **Do not install `ga4gh-infra-v0.1.0`.**
+Identity-plane hardening for institute production. Application crates remain at `0.1.0` (library semver); the **stack** release tag is `ga4gh-infra-v0.2.12` and Compose/GHCR image tags are **`0.2.12`**. **Do not install `ga4gh-infra-v0.1.0`.**
 
 ## [Unreleased]
+
+## [ga4gh-infra-v0.2.12] - 2026-11-29
+
+Image tags are `:0.2.12`. Crate `version` stays `0.1.0`. Create the git tag only after `make verify-release` is green on the release commit. No API or config change; pairs with Ferrum v0.3.16.
+
+### Security
+
+- **No authorization codes in broker logs (aai-broker, #45).** The login callback span recorded the full query, so every `passport.issued` line carried the authorization code and CSRF state; the login spans carried nonce and PKCE challenge. The query is no longer recorded; the callback keeps only `idp_error` (true/false).
+
+### Changed
+
+- **A rejected login callback logs why (aai-broker, #45).** Besides the 401 `Authentication failed`, the broker now logs `login callback rejected` with `reason` = `idp_error_or_missing_code`, `login_session_missing` or `csrf_state_mismatch`.
 
 ## [ga4gh-infra-v0.2.11] - 2026-11-28
 
