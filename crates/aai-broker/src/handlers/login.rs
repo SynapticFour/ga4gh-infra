@@ -33,7 +33,7 @@ pub struct LoginQuery {
 }
 
 /// Start the upstream OIDC flow using the default configured IdP.
-#[instrument(skip(state, headers))]
+#[instrument(skip(state, query, headers))]
 pub async fn login_default(
     State(state): State<Arc<AppState>>,
     Query(query): Query<LoginQuery>,
@@ -43,7 +43,7 @@ pub async fn login_default(
 }
 
 /// Start the upstream OIDC flow for a named IdP.
-#[instrument(skip(state, headers))]
+#[instrument(skip(state, query, headers))]
 pub async fn login_named(
     State(state): State<Arc<AppState>>,
     Path(idp_name): Path<String>,
