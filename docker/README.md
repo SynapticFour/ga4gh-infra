@@ -64,7 +64,7 @@ docker compose -f docker/docker-compose.sqlite.yml --env-file docker/.env.exampl
 
 ### Version pins (`.env`)
 
-Image tags follow the **stack** git tag: `ga4gh-infra-v0.2.12` publishes `:0.2.12` (crate Cargo.toml may stay `0.1.0`).
+Image tags follow the **stack** git tag: `ga4gh-infra-v0.2.13` publishes `:0.2.13`. From that tag the crate `version` is the same number, so service-info matches the image.
 
 ```env
 GA4GH_IMAGE_PREFIX=ghcr.io/synapticfour

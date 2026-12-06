@@ -25,7 +25,7 @@ permissions:
 jobs:
   # Per-crate tags push one image (aai-broker-v0.3.0 → aai-broker:0.3.0).
   # Stack tag ga4gh-infra-vX.Y.Z pushes every service image as :X.Y.Z
-  # so compose pins match the git tag (crate Cargo.toml may stay 0.1.0).
+  # so compose pins match the git tag. From 0.2.13 the crate version matches too.
   plan:
     name: Plan images
     runs-on: ubuntu-latest
