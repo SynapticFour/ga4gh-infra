@@ -1,8 +1,16 @@
 # Changelog (workspace)
 
-Identity-plane hardening for institute production. Application crates remain at `0.1.0` (library semver); the **stack** release tag is `ga4gh-infra-v0.2.12` and Compose/GHCR image tags are **`0.2.12`**. **Do not install `ga4gh-infra-v0.1.0`.**
+Identity-plane hardening for institute production. From `ga4gh-infra-v0.2.13` the crate `version` matches the stack tag, because service-info reports `CARGO_PKG_VERSION`. Releases through `0.2.12` kept application crates at `0.1.0`. **Do not install `ga4gh-infra-v0.1.0`.**
 
 ## [Unreleased]
+
+## [ga4gh-infra-v0.2.13] - 2026-12-06
+
+Image tags are `:0.2.13`. Crate `version` is `0.2.13`, so `/service-info` reports the same number as the image. Create the git tag only after `make verify-release` is green on the release commit.
+
+### Changed
+
+- **Service-info version matches the image.** Through `0.2.12` the images were tagged `0.2.12` while every crate stayed `0.1.0`, and the broker's service-info field therefore said `0.1.0`. The crate versions now follow the stack tag.
 
 ## [ga4gh-infra-v0.2.12] - 2026-11-29
 

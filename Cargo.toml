@@ -52,6 +52,6 @@ hmac = "0.12"
 url = "2"
 toml = "0.8"
 
-ga4gh-types = { path = "crates/ga4gh-types", version = "0.1.0" }
-ga4gh-clearinghouse = { path = "crates/ga4gh-clearinghouse", version = "0.1.0" }
-ga4gh-http = { path = "crates/ga4gh-http", version = "0.1.0" }
+ga4gh-types = { path = "crates/ga4gh-types", version = "0.2.13" }
+ga4gh-clearinghouse = { path = "crates/ga4gh-clearinghouse", version = "0.2.13" }
+ga4gh-http = { path = "crates/ga4gh-http", version = "0.2.13" }

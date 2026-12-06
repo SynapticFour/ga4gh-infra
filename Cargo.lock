@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "aai-broker"
-version = "0.1.0"
+version = "0.2.13"
 dependencies = [
  "anyhow",
  "axum 0.7.9",
@@ -37,7 +37,7 @@ dependencies = [
 
 [[package]]
 name = "access-decision-service"
-version = "0.1.0"
+version = "0.2.13"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -66,7 +66,7 @@ dependencies = [
 
 [[package]]
 name = "admin-ui"
-version = "0.1.0"
+version = "0.2.13"
 dependencies = [
  "anyhow",
  "askama",
@@ -94,7 +94,7 @@ dependencies = [
 
 [[package]]
 name = "agreement-registry"
-version = "0.1.0"
+version = "0.2.13"
 dependencies = [
  "anyhow",
  "axum 0.7.9",
@@ -921,9 +921,9 @@ dependencies = [
 
 [[package]]
 name = "curve25519-dalek"
-version = "5.0.0"
+version = "5.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b5eed333089e2e1c1ac8c6c0398e5e2497b4c9926ca6d0365ed1e099afa5bc23"
+checksum = "94c1aa5a9b7626ed65ac0cf5ea9d4f1547af89017fbac20bd4de40022fff516f"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
@@ -1093,7 +1093,7 @@ checksum = "1aaf95b3e5c8f23aa320147307562d361db0ae0d51242340f558153b4eb2439b"
 
 [[package]]
 name = "duo-service"
-version = "0.1.0"
+version = "0.2.13"
 dependencies = [
  "anyhow",
  "axum 0.7.9",
@@ -1409,7 +1409,7 @@ dependencies = [
 
 [[package]]
 name = "ga4gh-clearinghouse"
-version = "0.1.0"
+version = "0.2.13"
 dependencies = [
  "async-trait",
  "axum 0.7.9",
@@ -1432,7 +1432,7 @@ dependencies = [
 
 [[package]]
 name = "ga4gh-dev-seed"
-version = "0.1.0"
+version = "0.2.13"
 dependencies = [
  "anyhow",
  "clap",
@@ -1449,7 +1449,7 @@ dependencies = [
 
 [[package]]
 name = "ga4gh-e2e"
-version = "0.1.0"
+version = "0.2.13"
 dependencies = [
  "ga4gh-clearinghouse",
  "ga4gh-types",
@@ -1462,7 +1462,7 @@ dependencies = [
 
 [[package]]
 name = "ga4gh-http"
-version = "0.1.0"
+version = "0.2.13"
 dependencies = [
  "axum 0.7.9",
  "hmac 0.12.1",
@@ -1474,7 +1474,7 @@ dependencies = [
 
 [[package]]
 name = "ga4gh-infra-cli"
-version = "0.1.0"
+version = "0.2.13"
 dependencies = [
  "aai-broker",
  "access-decision-service",
@@ -1500,7 +1500,7 @@ dependencies = [
 
 [[package]]
 name = "ga4gh-integration"
-version = "0.1.0"
+version = "0.2.13"
 dependencies = [
  "access-decision-service",
  "ga4gh-types",
@@ -1514,7 +1514,7 @@ dependencies = [
 
 [[package]]
 name = "ga4gh-types"
-version = "0.1.0"
+version = "0.2.13"
 dependencies = [
  "chrono",
  "serde",
@@ -2361,7 +2361,7 @@ dependencies = [
 
 [[package]]
 name = "mock-idp"
-version = "0.1.0"
+version = "0.2.13"
 dependencies = [
  "anyhow",
  "axum 0.7.9",
@@ -2819,9 +2819,9 @@ dependencies = [
 
 [[package]]
 name = "pin-project-lite"
-version = "0.2.18"
+version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c938015719552d665fd0553b90d96cd7ff58e83e4c061ca99e6bb78865a72752"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "pkcs1"
@@ -3443,7 +3443,7 @@ checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
 
 [[package]]
 name = "sample-resource"
-version = "0.1.0"
+version = "0.2.13"
 dependencies = [
  "anyhow",
  "axum 0.7.9",
@@ -3696,7 +3696,7 @@ dependencies = [
 
 [[package]]
 name = "service-registry"
-version = "0.1.0"
+version = "0.2.13"
 dependencies = [
  "anyhow",
  "axum 0.7.9",
@@ -4153,7 +4153,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
@@ -4766,7 +4766,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "visa-registry"
-version = "0.1.0"
+version = "0.2.13"
 dependencies = [
  "anyhow",
  "axum 0.7.9",
