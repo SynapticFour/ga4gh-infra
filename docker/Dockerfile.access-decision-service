@@ -10,6 +10,7 @@ COPY docker/.cargo/config.toml .cargo/config.toml
 COPY docker/vendor ./vendor
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
+COPY docs/ads ./docs/ads
 COPY tests/integration ./tests/integration
 
 RUN --mount=type=cache,target=/app/target,sharing=locked \
