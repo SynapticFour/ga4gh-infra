@@ -10,7 +10,7 @@ GA4GH Access Decision Service documentation for the `access-decision-service` cr
 | [events.md](events.md) | Audit events and webhooks |
 | [integration.md](integration.md) | Broker, visa-registry, and resource service integration |
 | [sequence-diagrams.md](sequence-diagrams.md) | Login, DAC approval, and introspection flows |
-| [openapi.yaml](openapi.yaml) | REST API reference |
+| [openapi.yaml](openapi.yaml) | REST API reference. The service serves this file as `GET /openapi.json`. `GET /docs` loads it. |
 
 Run standalone:
 

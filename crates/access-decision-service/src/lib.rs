@@ -9,6 +9,7 @@ pub mod duo;
 pub mod error;
 pub mod events;
 pub mod handlers;
+mod openapi;
 pub mod permissions;
 pub mod query;
 pub mod startup;

@@ -4,6 +4,10 @@ Identity-plane hardening for institute production. From `ga4gh-infra-v0.2.13` th
 
 ## [Unreleased]
 
+### Added
+
+- **OpenAPI document and Swagger UI.** Each public service answers `GET /openapi.json` with OpenAPI 3 JSON and `GET /docs` with a small page that loads that document. The access decision service serves `docs/ads/openapi.yaml`. The broker, visa registry, service registry, DUO service, agreement registry, and sample resource document the routes their routers register, including `/service-info`. These documents describe the HTTP interface. Crate versions stay `0.2.13` until the next stack tag. This change does not add a git tag.
+
 ## [ga4gh-infra-v0.2.13] - 2026-12-06
 
 Image tags are `:0.2.13`. Crate `version` is `0.2.13`, so `/service-info` reports the same number as the image. Create the git tag only after `make verify-release` is green on the release commit.

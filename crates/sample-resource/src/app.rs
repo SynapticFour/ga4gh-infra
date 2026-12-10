@@ -77,9 +77,8 @@ impl ga4gh_clearinghouse::axum::ClearinghouseState for AppState {
     }
 }
 
-/// Build the sample resource HTTP router.
-pub fn build_router(state: Arc<AppState>) -> Router {
-    Router::new()
+fn http_routes() -> ga4gh_http::Routed<Arc<AppState>> {
+    ga4gh_http::Routed::new()
         .route("/datasets/:dataset_id", get(handlers::get_dataset))
         .route(
             "/datasets/:dataset_id/summary",
@@ -87,6 +86,18 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         )
         .route("/service-info", get(handlers::service_info))
         .route("/health", get(ga4gh_http::health))
+        .with_openapi(crate::openapi::document())
+}
+
+/// Path templates this service registers, in Axum syntax.
+pub fn registered_paths() -> Vec<String> {
+    http_routes().paths().to_vec()
+}
+
+/// Build the sample resource HTTP router.
+pub fn build_router(state: Arc<AppState>) -> Router {
+    http_routes()
+        .into_router()
         .layer(DefaultBodyLimit::max(1024 * 1024))
         .layer(axum::middleware::from_fn(ga4gh_http::security_headers))
         .layer(TraceLayer::new_for_http())

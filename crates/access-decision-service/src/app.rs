@@ -80,9 +80,8 @@ impl AppState {
     }
 }
 
-/// Build the ADS HTTP router under `/ads/v1`.
-pub fn build_router(state: Arc<AppState>) -> Router {
-    let api = Router::new()
+fn http_routes() -> ga4gh_http::Routed<Arc<AppState>> {
+    let api = ga4gh_http::Routed::new()
         .route("/researchers/sync", post(handlers::sync_researcher_handler))
         .route("/researchers/:id", get(handlers::get_researcher))
         .route(
@@ -141,13 +140,24 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route(
             "/permission-mappings/:id",
             delete(handlers::delete_permission_mapping),
-        )
-        .with_state(state.clone());
+        );
 
-    Router::new()
+    ga4gh_http::Routed::new()
         .nest("/ads/v1", api)
         .route("/service-info", get(handlers::service_info))
         .route("/health", get(ga4gh_http::health))
+        .with_openapi(crate::openapi::document())
+}
+
+/// Path templates this service registers, in Axum syntax.
+pub fn registered_paths() -> Vec<String> {
+    http_routes().paths().to_vec()
+}
+
+/// Build the ADS HTTP router under `/ads/v1`.
+pub fn build_router(state: Arc<AppState>) -> Router {
+    http_routes()
+        .into_router()
         .layer(DefaultBodyLimit::max(1024 * 1024))
         .layer(axum::middleware::from_fn(ga4gh_http::security_headers))
         .layer(TraceLayer::new_for_http())

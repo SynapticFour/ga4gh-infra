@@ -1,0 +1,204 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "GA4GH Service Registry",
+    "version": "0.2.13",
+    "description": "HTTP interface of the service registry. List and fetch are public. Register and delete require the registration API key and are rejected when the registry is read-only. This document lists the routes the registry registers."
+  },
+  "servers": [{ "url": "/" }],
+  "paths": {
+    "/services": {
+      "get": {
+        "summary": "List registered services",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "schema": { "type": "string" },
+            "description": "When set, keep rows whose type.artifact equals this value."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Registered services. updatedAt is the server write time. stale is computed at read time.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/ServiceView" }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Register or update a service",
+        "security": [{ "apiKey": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ExternalService" } }
+          }
+        },
+        "responses": {
+          "204": { "description": "Service upserted." },
+          "403": { "description": "Registry is read-only." },
+          "401": { "description": "Registration API key missing or wrong." }
+        }
+      }
+    },
+    "/services/types": {
+      "get": {
+        "summary": "List distinct service types",
+        "responses": {
+          "200": {
+            "description": "type objects present in the registry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/ServiceType" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/services/{serviceId}": {
+      "get": {
+        "summary": "Fetch one registered service",
+        "parameters": [
+          { "name": "serviceId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "The registered service.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ServiceView" } }
+            }
+          },
+          "404": { "description": "No row with that id." }
+        }
+      },
+      "delete": {
+        "summary": "Remove a registered service",
+        "security": [{ "apiKey": [] }],
+        "parameters": [
+          { "name": "serviceId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "204": { "description": "Service removed." },
+          "403": { "description": "Registry is read-only." },
+          "401": { "description": "Registration API key missing or wrong." }
+        }
+      }
+    },
+    "/service-info": {
+      "get": {
+        "summary": "GA4GH service info",
+        "responses": {
+          "200": {
+            "description": "Service metadata for this registry.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ServiceInfo" } } }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Liveness",
+        "responses": {
+          "200": {
+            "description": "Process is serving.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Health" } } }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "summary": "This OpenAPI document",
+        "responses": { "200": { "description": "OpenAPI 3 JSON." } }
+      }
+    },
+    "/docs": {
+      "get": {
+        "summary": "Swagger UI for this document",
+        "responses": { "200": { "description": "HTML page that loads /openapi.json." } }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "apiKey": { "type": "apiKey", "in": "header", "name": "X-API-Key" }
+    },
+    "schemas": {
+      "ServiceType": {
+        "type": "object",
+        "required": ["group", "artifact", "version"],
+        "properties": {
+          "group": { "type": "string" },
+          "artifact": { "type": "string" },
+          "version": { "type": "string" }
+        }
+      },
+      "Organization": {
+        "type": "object",
+        "required": ["name", "url"],
+        "properties": {
+          "name": { "type": "string" },
+          "url": { "type": "string" },
+          "contactUrl": { "type": "string" }
+        }
+      },
+      "ServiceInfo": {
+        "type": "object",
+        "required": ["id", "name", "type", "organization", "version"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "type": { "$ref": "#/components/schemas/ServiceType" },
+          "organization": { "$ref": "#/components/schemas/Organization" },
+          "version": { "type": "string" },
+          "description": { "type": "string" },
+          "documentationUrl": { "type": "string" },
+          "createdAt": { "type": "string" },
+          "updatedAt": { "type": "string" },
+          "environment": { "type": "string" }
+        }
+      },
+      "ExternalService": {
+        "allOf": [
+          { "$ref": "#/components/schemas/ServiceInfo" },
+          {
+            "type": "object",
+            "required": ["url"],
+            "properties": { "url": { "type": "string", "description": "Base URL of the registered service." } }
+          }
+        ]
+      },
+      "ServiceView": {
+        "allOf": [
+          { "$ref": "#/components/schemas/ExternalService" },
+          {
+            "type": "object",
+            "required": ["stale"],
+            "properties": {
+              "stale": {
+                "type": "boolean",
+                "description": "True when stale_after_seconds is set and the row is older than that age."
+              }
+            }
+          }
+        ]
+      },
+      "Health": {
+        "type": "object",
+        "required": ["status"],
+        "properties": { "status": { "type": "string" } }
+      }
+    }
+  }
+}

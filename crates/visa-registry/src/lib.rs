@@ -8,6 +8,7 @@ pub mod config;
 pub mod error;
 pub mod handlers;
 pub mod keys;
+mod openapi;
 pub mod startup;
 pub mod store;
 pub mod visa;

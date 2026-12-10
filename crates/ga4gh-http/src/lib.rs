@@ -3,6 +3,7 @@
 //! Shared HTTP hardening: security headers, rate limits, and API-key hashing.
 
 mod api_key;
+pub mod openapi;
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
@@ -16,6 +17,7 @@ use axum::Json;
 use tokio::sync::Mutex;
 
 pub use api_key::{constant_time_eq, hash_api_key, lookup_hashes, verify_api_key};
+pub use openapi::{canonical_template, check_openapi, openapi_routes, Routed};
 
 /// Liveness probe used by every HTTP service (`GET /health`).
 pub async fn health() -> Json<serde_json::Value> {

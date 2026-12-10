@@ -7,6 +7,7 @@ pub mod auth;
 pub mod config;
 pub mod error;
 pub mod handlers;
+mod openapi;
 pub mod startup;
 pub mod store;
 pub mod types;

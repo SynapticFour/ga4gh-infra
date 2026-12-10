@@ -9,6 +9,7 @@ pub mod datasets;
 pub mod duo;
 pub mod error;
 pub mod handlers;
+mod openapi;
 pub mod startup;
 
 pub use app::{build_router, AppState};

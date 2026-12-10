@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API docs</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; font: 15px/1.45 system-ui, sans-serif; background: Canvas; color: CanvasText; }
+  header, main { max-width: 960px; margin: 0 auto; padding: 1rem 1.25rem; }
+  header { border-bottom: 1px solid GrayText; }
+  h1 { font-size: 1.4rem; margin: 0 0 0.4rem; }
+  a { color: LinkText; }
+  .op { border: 1px solid GrayText; border-radius: 8px; margin: 0.75rem 0; }
+  summary { cursor: pointer; padding: 0.65rem 0.8rem; display: flex; gap: 0.7rem; align-items: baseline; }
+  .method { font: 700 0.85rem ui-monospace, monospace; min-width: 4.2rem; }
+  .GET { color: #0a7a4a; } .POST { color: #05c; } .PUT { color: #a60; } .DELETE { color: #c33; }
+  .path { font-family: ui-monospace, monospace; }
+  .summary { opacity: 0.85; }
+  .body { padding: 0 0.9rem 0.9rem; }
+  pre, textarea, input { width: 100%; box-sizing: border-box; font: 13px/1.4 ui-monospace, monospace; background: Canvas; color: CanvasText; border: 1px solid GrayText; border-radius: 6px; padding: 0.45rem; }
+  textarea { min-height: 6rem; }
+  label { display: block; margin: 0.55rem 0; }
+  button { font: inherit; margin-top: 0.4rem; }
+  .err { color: #a20; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">API</h1>
+  <p id="desc"></p>
+  <p>This page describes the HTTP interface. It loads <a href="/openapi.json">/openapi.json</a>.</p>
+</header>
+<main id="ops">Loading the OpenAPI document…</main>
+<noscript><p>This page needs JavaScript to render <a href="/openapi.json">/openapi.json</a>.</p></noscript>
+<script>
+const METHODS = ["get", "post", "put", "delete", "patch", "head", "options"];
+
+function text(id, value) {
+  document.getElementById(id).textContent = value || "";
+}
+
+function serverPrefix(spec) {
+  const raw = (spec.servers && spec.servers[0] && spec.servers[0].url) || "/";
+  if (raw.charAt(0) === "/") return raw.replace(/\/$/, "");
+  try { return new URL(raw).pathname.replace(/\/$/, ""); }
+  catch (err) { return ""; }
+}
+
+function renderOp(spec, path, method, op) {
+  const details = document.createElement("details");
+  details.className = "op";
+  const summary = document.createElement("summary");
+  const methodEl = document.createElement("span");
+  methodEl.className = "method " + method.toUpperCase();
+  methodEl.textContent = method.toUpperCase();
+  const pathEl = document.createElement("span");
+  pathEl.className = "path";
+  pathEl.textContent = path;
+  const summaryEl = document.createElement("span");
+  summaryEl.className = "summary";
+  summaryEl.textContent = op.summary || "";
+  summary.append(methodEl, pathEl, summaryEl);
+
+  const body = document.createElement("div");
+  body.className = "body";
+  if (op.description) {
+    const desc = document.createElement("p");
+    desc.textContent = op.description;
+    body.appendChild(desc);
+  }
+  if (op.responses) {
+    const responses = document.createElement("pre");
+    responses.textContent = JSON.stringify(op.responses, null, 2);
+    body.appendChild(responses);
+  }
+
+  const form = document.createElement("form");
+  const params = op.parameters || [];
+  const inputs = [];
+  params.forEach(function (param) {
+    const label = document.createElement("label");
+    label.textContent = (param.name || "parameter") + " (" + (param.in || "query") + ")";
+    const input = document.createElement("input");
+    input.autocomplete = "off";
+    label.appendChild(input);
+    form.appendChild(label);
+    inputs.push({ param: param, input: input });
+  });
+  ["Authorization", "X-API-Key"].forEach(function (name) {
+    const label = document.createElement("label");
+    label.textContent = name + " (header, optional)";
+    const input = document.createElement("input");
+    input.autocomplete = "off";
+    label.appendChild(input);
+    form.appendChild(label);
+    inputs.push({ param: { name: name, in: "header" }, input: input });
+  });
+
+  let bodyBox = null;
+  if (op.requestBody) {
+    const label = document.createElement("label");
+    label.textContent = "Request body";
+    bodyBox = document.createElement("textarea");
+    const content = op.requestBody.content || {};
+    if (content["application/x-www-form-urlencoded"]) {
+      bodyBox.placeholder = "grant_type=authorization_code&code=&redirect_uri=&code_verifier=";
+    } else if (content["application/json"]) {
+      bodyBox.value = "{}";
+    }
+    label.appendChild(bodyBox);
+    form.appendChild(label);
+  }
+  const button = document.createElement("button");
+  button.type = "submit";
+  button.textContent = "Send";
+  form.appendChild(button);
+  const out = document.createElement("pre");
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    out.textContent = "Sending…";
+    let urlPath = path;
+    const query = new URLSearchParams();
+    const headers = {};
+    inputs.forEach(function (field) {
+      const value = field.input.value;
+      if (!value) return;
+      const where = field.param.in || "query";
+      if (where === "path") {
+        urlPath = urlPath.split("{" + field.param.name + "}").join(encodeURIComponent(value));
+      } else if (where === "query") {
+        query.set(field.param.name, value);
+      } else if (where === "header") {
+        headers[field.param.name] = value;
+      }
+    });
+    let url = serverPrefix(spec) + urlPath;
+    const qs = query.toString();
+    if (qs) url += (url.indexOf("?") === -1 ? "?" : "&") + qs;
+    const init = { method: method.toUpperCase(), headers: headers };
+    if (bodyBox && bodyBox.value.trim()) {
+      const content = (op.requestBody && op.requestBody.content) || {};
+      if (content["application/x-www-form-urlencoded"]) {
+        headers["content-type"] = "application/x-www-form-urlencoded";
+      } else {
+        headers["content-type"] = "application/json";
+      }
+      init.body = bodyBox.value;
+    }
+    fetch(url, init).then(function (res) {
+      return res.text().then(function (payload) {
+        out.textContent = res.status + " " + res.statusText + "\n" + payload;
+      });
+    }).catch(function (err) {
+      out.textContent = String(err);
+    });
+  });
+  body.append(form, out);
+  details.append(summary, body);
+  return details;
+}
+
+fetch("/openapi.json").then(function (res) {
+  if (!res.ok) throw new Error("GET /openapi.json returned " + res.status);
+  return res.json();
+}).then(function (spec) {
+  const title = (spec.info && spec.info.title) || "API";
+  text("title", title);
+  text("desc", (spec.info && spec.info.description) || "");
+  document.title = title + " docs";
+  const ops = document.getElementById("ops");
+  ops.replaceChildren();
+  const paths = spec.paths || {};
+  Object.keys(paths).forEach(function (path) {
+    const item = paths[path] || {};
+    METHODS.forEach(function (method) {
+      if (item[method]) ops.appendChild(renderOp(spec, path, method, item[method]));
+    });
+  });
+  if (!ops.childNodes.length) ops.textContent = "The OpenAPI document has no operations.";
+}).catch(function (err) {
+  const ops = document.getElementById("ops");
+  ops.textContent = String(err);
+  ops.className = "err";
+});
+</script>
+</body>
+</html>

@@ -38,7 +38,7 @@ ga4gh-infra brokers an institute sign-in. It does not replace that sign-in. Dock
 | [ads/domain-model.md](ads/domain-model.md) | ADS domain model |
 | [ads/events.md](ads/events.md) | ADS event model |
 | [ads/integration.md](ads/integration.md) | ADS integration guide |
-| [ads/openapi.yaml](ads/openapi.yaml) | OpenAPI description of the access decision service. |
+| [ads/openapi.yaml](ads/openapi.yaml) | OpenAPI description of the access decision service. The service serves it at `GET /openapi.json`. |
 | [ads/sequence-diagrams.md](ads/sequence-diagrams.md) | ADS sequence diagrams |
 | [agreement-registry/README.md](agreement-registry/README.md) | Agreement registry documentation |
 | [agreement-registry/limitations.md](agreement-registry/limitations.md) | Agreement registry — limitations |

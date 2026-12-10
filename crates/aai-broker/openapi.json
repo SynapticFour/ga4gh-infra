@@ -1,0 +1,396 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "GA4GH AAI Broker",
+    "version": "0.2.13",
+    "description": "HTTP interface of the AAI broker. The broker is an OpenID Connect relying party: it starts an upstream login, mints a GA4GH Passport, and serves discovery, userinfo, and revocation. This document lists the routes the broker registers."
+  },
+  "servers": [{ "url": "/" }],
+  "paths": {
+    "/login": {
+      "get": {
+        "summary": "Start login with the default upstream IdP",
+        "parameters": [
+          { "$ref": "#/components/parameters/ReturnUrl" },
+          { "$ref": "#/components/parameters/ResponseMode" },
+          { "$ref": "#/components/parameters/ClientState" },
+          { "$ref": "#/components/parameters/CodeChallenge" },
+          { "$ref": "#/components/parameters/CodeChallengeMethod" },
+          { "$ref": "#/components/parameters/LoginHint" },
+          { "$ref": "#/components/parameters/Nonce" }
+        ],
+        "responses": {
+          "200": {
+            "description": "JSON authorization URL when the request Accept header contains application/json. Sets the RP session cookie.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "authorization_url": { "type": "string" } }
+                }
+              }
+            }
+          },
+          "307": { "description": "Redirect to the upstream IdP authorization endpoint. Sets the RP session cookie." }
+        }
+      }
+    },
+    "/login/{idp_name}": {
+      "get": {
+        "summary": "Start login with a named upstream IdP",
+        "parameters": [
+          {
+            "name": "idp_name",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          { "$ref": "#/components/parameters/ReturnUrl" },
+          { "$ref": "#/components/parameters/ResponseMode" },
+          { "$ref": "#/components/parameters/ClientState" },
+          { "$ref": "#/components/parameters/CodeChallenge" },
+          { "$ref": "#/components/parameters/CodeChallengeMethod" },
+          { "$ref": "#/components/parameters/LoginHint" },
+          { "$ref": "#/components/parameters/Nonce" }
+        ],
+        "responses": {
+          "200": { "description": "JSON authorization URL when Accept contains application/json." },
+          "307": { "description": "Redirect to the named upstream IdP." },
+          "404": { "description": "Unknown upstream IdP name." }
+        }
+      }
+    },
+    "/callback": {
+      "get": {
+        "summary": "Finish the upstream login and mint a Passport",
+        "parameters": [
+          { "name": "code", "in": "query", "schema": { "type": "string" }, "description": "Authorization code from the upstream IdP." },
+          { "name": "state", "in": "query", "schema": { "type": "string" }, "description": "CSRF state echoed by the upstream IdP." },
+          { "name": "error", "in": "query", "schema": { "type": "string" }, "description": "Upstream error code. The callback is rejected when this is present." }
+        ],
+        "responses": {
+          "200": {
+            "description": "Passport token JSON when Accept contains application/json and no return_url was stored. Otherwise a short text confirmation.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PassportToken" }
+              }
+            }
+          },
+          "307": { "description": "Redirect to return_url with the Passport in the fragment, or with a one-time code when response_mode is query." }
+        }
+      }
+    },
+    "/oauth/token": {
+      "post": {
+        "summary": "Exchange a one-time authorization code for a Passport",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": ["grant_type", "code", "redirect_uri", "code_verifier"],
+                "properties": {
+                  "grant_type": { "type": "string", "description": "Must be authorization_code." },
+                  "code": { "type": "string" },
+                  "redirect_uri": { "type": "string" },
+                  "code_verifier": { "type": "string", "description": "PKCE verifier, 43 to 128 characters." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Passport access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/PassportToken" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id_token": { "type": "string" },
+                        "nonce": { "type": "string" }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/.well-known/openid-configuration": {
+      "get": {
+        "summary": "OpenID Connect discovery document",
+        "responses": {
+          "200": {
+            "description": "Discovery document for this broker.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OpenIdConfiguration" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jwks.json": {
+      "get": {
+        "summary": "Broker signing keys",
+        "responses": {
+          "200": {
+            "description": "JSON Web Key Set used to verify broker Passports.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "keys": { "type": "array", "items": { "type": "object" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/revoked-passports": {
+      "get": {
+        "summary": "List revoked Passport JTIs",
+        "responses": {
+          "200": {
+            "description": "Passport jti values this broker has revoked.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RevokedJtis" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/revoke-passports": {
+      "post": {
+        "summary": "Revoke Passports by subject or jti",
+        "security": [{ "apiKey": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "At least one of sub, jti, or visa_jti is required.",
+                "properties": {
+                  "sub": { "type": "string" },
+                  "jti": { "type": "string" },
+                  "visa_jti": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Revoked Passport jti values after this call.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RevokedJtis" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/userinfo": {
+      "get": {
+        "summary": "Researcher claims and GA4GH Passport visas",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Subject, optional profile claims, and ga4gh_passport_v1 visa JWTs.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UserInfo" }
+              }
+            }
+          },
+          "401": { "description": "Bearer Passport is missing, invalid, or revoked." }
+        }
+      }
+    },
+    "/service-info": {
+      "get": {
+        "summary": "GA4GH service info",
+        "responses": {
+          "200": {
+            "description": "Service metadata for this broker.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ServiceInfo" } }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Liveness",
+        "responses": {
+          "200": {
+            "description": "Process is serving.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Health" } }
+            }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "summary": "This OpenAPI document",
+        "responses": {
+          "200": { "description": "OpenAPI 3 JSON." }
+        }
+      }
+    },
+    "/docs": {
+      "get": {
+        "summary": "Swagger UI for this document",
+        "responses": {
+          "200": { "description": "HTML page that loads /openapi.json." }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" },
+      "apiKey": { "type": "apiKey", "in": "header", "name": "X-API-Key" }
+    },
+    "parameters": {
+      "ReturnUrl": {
+        "name": "return_url",
+        "in": "query",
+        "schema": { "type": "string" },
+        "description": "URL to return to after the Passport is issued. Must match allowed_return_url_origins outside development."
+      },
+      "ResponseMode": {
+        "name": "response_mode",
+        "in": "query",
+        "schema": { "type": "string" },
+        "description": "fragment (default) or query. query uses a one-time code and POST /oauth/token."
+      },
+      "ClientState": {
+        "name": "state",
+        "in": "query",
+        "schema": { "type": "string" },
+        "description": "Opaque client state. Required when response_mode is query."
+      },
+      "CodeChallenge": {
+        "name": "code_challenge",
+        "in": "query",
+        "schema": { "type": "string" },
+        "description": "S256 PKCE challenge. Required when response_mode is query."
+      },
+      "CodeChallengeMethod": {
+        "name": "code_challenge_method",
+        "in": "query",
+        "schema": { "type": "string" },
+        "description": "Must be S256 when code_challenge is set."
+      },
+      "LoginHint": {
+        "name": "login_hint",
+        "in": "query",
+        "schema": { "type": "string" },
+        "description": "Optional username hint forwarded to the upstream IdP."
+      },
+      "Nonce": {
+        "name": "nonce",
+        "in": "query",
+        "schema": { "type": "string" },
+        "description": "Opaque client nonce. Required when response_mode is query."
+      }
+    },
+    "schemas": {
+      "PassportToken": {
+        "type": "object",
+        "properties": {
+          "access_token": { "type": "string", "description": "GA4GH Passport JWT." },
+          "token_type": { "type": "string" },
+          "expires_in": { "type": "integer" },
+          "scope": { "type": "string" }
+        }
+      },
+      "OpenIdConfiguration": {
+        "type": "object",
+        "properties": {
+          "issuer": { "type": "string" },
+          "jwks_uri": { "type": "string" },
+          "userinfo_endpoint": { "type": "string" },
+          "scopes_supported": { "type": "array", "items": { "type": "string" } },
+          "response_types_supported": { "type": "array", "items": { "type": "string" } },
+          "subject_types_supported": { "type": "array", "items": { "type": "string" } },
+          "id_token_signing_alg_values_supported": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "UserInfo": {
+        "type": "object",
+        "required": ["sub", "ga4gh_passport_v1"],
+        "properties": {
+          "sub": { "type": "string" },
+          "email": { "type": "string" },
+          "affiliation": { "type": "string" },
+          "ga4gh_passport_v1": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "RevokedJtis": {
+        "type": "object",
+        "required": ["jtis"],
+        "properties": {
+          "jtis": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "ServiceInfo": {
+        "type": "object",
+        "required": ["id", "name", "type", "organization", "version"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "type": {
+            "type": "object",
+            "required": ["group", "artifact", "version"],
+            "properties": {
+              "group": { "type": "string" },
+              "artifact": { "type": "string" },
+              "version": { "type": "string" }
+            }
+          },
+          "organization": {
+            "type": "object",
+            "required": ["name", "url"],
+            "properties": {
+              "name": { "type": "string" },
+              "url": { "type": "string" },
+              "contactUrl": { "type": "string" }
+            }
+          },
+          "version": { "type": "string" },
+          "description": { "type": "string" },
+          "documentationUrl": { "type": "string" },
+          "createdAt": { "type": "string" },
+          "updatedAt": { "type": "string" },
+          "environment": { "type": "string" }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": ["status"],
+        "properties": { "status": { "type": "string" } }
+      }
+    }
+  }
+}

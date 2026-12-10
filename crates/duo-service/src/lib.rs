@@ -7,6 +7,7 @@ pub mod config;
 pub mod error;
 pub mod handlers;
 pub mod matcher;
+mod openapi;
 pub mod startup;
 pub mod terms;
 

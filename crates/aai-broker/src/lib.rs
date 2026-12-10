@@ -10,6 +10,7 @@ pub mod error;
 pub mod handlers;
 pub mod identity;
 pub mod keys;
+mod openapi;
 pub mod passport;
 pub mod passport_ledger;
 pub mod profile;
