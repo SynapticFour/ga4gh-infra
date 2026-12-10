@@ -1,7 +1,7 @@
 [package]
 name = "aai-broker"
 description = "GA4GH AAI OIDC broker (Relying Party) and Passport issuer"
-version = "0.2.13"
+version = "0.2.14"
 publish = false
 edition.workspace = true
 rust-version.workspace = true
