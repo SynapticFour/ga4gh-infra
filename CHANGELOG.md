@@ -4,6 +4,10 @@ Identity-plane hardening for institute production. From `ga4gh-infra-v0.2.13` th
 
 ## [Unreleased]
 
+### Security
+
+- `serde_json` 1.0.157. Closes RUSTSEC-2026-0649 (RawValue taken from a Map skipped JSON validation), RUSTSEC-2026-0650 (nested RawValue could overflow the stack), and RUSTSEC-2026-0659 (a bool map key could produce a non-UTF-8 error). Lockfile only. Crate versions stay 0.2.13.
+
 ### Added
 
 - **OpenAPI document and Swagger UI.** Each public service answers `GET /openapi.json` with OpenAPI 3 JSON and `GET /docs` with a small page that loads that document. The access decision service serves `docs/ads/openapi.yaml`. The broker, visa registry, service registry, DUO service, agreement registry, and sample resource document the routes their routers register, including `/service-info`. These documents describe the HTTP interface. Crate versions stay `0.2.13` until the next stack tag. This change does not add a git tag.
