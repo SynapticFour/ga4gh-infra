@@ -89,6 +89,15 @@ impl UpstreamRegistry {
     pub fn names(&self) -> Vec<String> {
         self.idps.keys().cloned().collect()
     }
+
+    /// No discovered IdPs. Route tests use this so they do not contact an issuer.
+    #[cfg(test)]
+    pub(crate) fn empty() -> Self {
+        Self {
+            idps: HashMap::new(),
+            default_idp: None,
+        }
+    }
 }
 
 /// Authorization redirect URL components produced for an upstream login.

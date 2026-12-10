@@ -62,6 +62,7 @@ dependencies = [
  "tracing-subscriber",
  "uuid",
  "wiremock",
+ "yaml-rust2",
 ]
 
 [[package]]
@@ -1470,6 +1471,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tokio",
+ "tower",
 ]
 
 [[package]]

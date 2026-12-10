@@ -37,8 +37,8 @@ impl AppState {
     }
 }
 
-pub fn build_router(state: Arc<AppState>) -> Router {
-    Router::new()
+fn http_routes() -> ga4gh_http::Routed<Arc<AppState>> {
+    ga4gh_http::Routed::new()
         .route("/service-info", get(handlers::service_info))
         .route("/health", get(ga4gh_http::health))
         .route("/templates", get(handlers::list_templates))
@@ -50,6 +50,17 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/profiles/:id", get(handlers::get_profile))
         .route("/compatibility-check", post(handlers::compatibility_check))
         .route("/decisions", get(handlers::list_decisions))
+        .with_openapi(crate::openapi::document())
+}
+
+/// Path templates this service registers, in Axum syntax.
+pub fn registered_paths() -> Vec<String> {
+    http_routes().paths().to_vec()
+}
+
+pub fn build_router(state: Arc<AppState>) -> Router {
+    http_routes()
+        .into_router()
         .layer(DefaultBodyLimit::max(1024 * 1024))
         .layer(axum::middleware::from_fn(ga4gh_http::security_headers))
         .layer(TraceLayer::new_for_http())

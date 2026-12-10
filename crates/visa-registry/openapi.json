@@ -1,0 +1,226 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "GA4GH Visa Registry",
+    "version": "0.2.13",
+    "description": "HTTP interface of the visa registry. DAC clients create and revoke visa assertions. Passport assemblers list signed visa JWTs. This document lists the routes the registry registers."
+  },
+  "servers": [{ "url": "/" }],
+  "paths": {
+    "/visas": {
+      "post": {
+        "summary": "Create a visa assertion",
+        "security": [{ "apiKey": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/CreateVisaRequest" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Stored assertion. The response does not include the signed JWT.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/CreateVisaResponse" } }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "List signed visas for a researcher",
+        "security": [{ "apiKey": [] }],
+        "parameters": [
+          {
+            "name": "sub",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "Researcher subject identifier."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active signed visa JWTs for that subject.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ListVisasResponse" } }
+            }
+          }
+        }
+      }
+    },
+    "/visas/{id}": {
+      "delete": {
+        "summary": "Revoke a visa assertion",
+        "security": [{ "apiKey": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "204": { "description": "Assertion revoked. Its jti is then listed by GET /revoked-jtis." }
+        }
+      }
+    },
+    "/jwks.json": {
+      "get": {
+        "summary": "Visa signing keys",
+        "responses": {
+          "200": {
+            "description": "JSON Web Key Set used to verify visas this registry signs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "keys": { "type": "array", "items": { "type": "object" } } }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/revoked-jtis": {
+      "get": {
+        "summary": "List revoked visa JTIs",
+        "responses": {
+          "200": {
+            "description": "Revoked assertion ids. Clearinghouses treat these as visa jti values.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["jtis"],
+                  "properties": { "jtis": { "type": "array", "items": { "type": "string" } } }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/service-info": {
+      "get": {
+        "summary": "GA4GH service info",
+        "responses": {
+          "200": {
+            "description": "Service metadata for this registry.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ServiceInfo" } } }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Liveness",
+        "responses": {
+          "200": {
+            "description": "Process is serving.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Health" } } }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "summary": "This OpenAPI document",
+        "responses": { "200": { "description": "OpenAPI 3 JSON." } }
+      }
+    },
+    "/docs": {
+      "get": {
+        "summary": "Swagger UI for this document",
+        "responses": { "200": { "description": "HTML page that loads /openapi.json." } }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "apiKey": { "type": "apiKey", "in": "header", "name": "X-API-Key" }
+    },
+    "schemas": {
+      "CreateVisaRequest": {
+        "type": "object",
+        "required": ["sub", "type", "value", "source"],
+        "properties": {
+          "sub": { "type": "string" },
+          "type": { "type": "string", "description": "GA4GH visa type, for example ControlledAccessGrants." },
+          "value": { "type": "string" },
+          "source": { "type": "string", "description": "Source organization URL." },
+          "by": { "type": "string", "description": "self, peer, system, so, or dac." },
+          "asserted": { "type": "integer", "description": "Unix seconds. Defaults to now." },
+          "conditions": {
+            "type": "array",
+            "description": "Disjunctive normal form: an array of AND-clauses.",
+            "items": { "type": "array", "items": { "type": "object" } }
+          },
+          "expires_in_seconds": { "type": "integer" }
+        }
+      },
+      "CreateVisaResponse": {
+        "type": "object",
+        "required": ["id", "sub", "type", "value"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "sub": { "type": "string" },
+          "type": { "type": "string" },
+          "value": { "type": "string" }
+        }
+      },
+      "ListVisasResponse": {
+        "type": "object",
+        "required": ["visas"],
+        "properties": {
+          "visas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["jwt"],
+              "properties": { "jwt": { "type": "string" } }
+            }
+          }
+        }
+      },
+      "ServiceInfo": {
+        "type": "object",
+        "required": ["id", "name", "type", "organization", "version"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "type": {
+            "type": "object",
+            "required": ["group", "artifact", "version"],
+            "properties": {
+              "group": { "type": "string" },
+              "artifact": { "type": "string" },
+              "version": { "type": "string" }
+            }
+          },
+          "organization": {
+            "type": "object",
+            "required": ["name", "url"],
+            "properties": {
+              "name": { "type": "string" },
+              "url": { "type": "string" },
+              "contactUrl": { "type": "string" }
+            }
+          },
+          "version": { "type": "string" },
+          "description": { "type": "string" },
+          "documentationUrl": { "type": "string" },
+          "createdAt": { "type": "string" },
+          "updatedAt": { "type": "string" },
+          "environment": { "type": "string" }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": ["status"],
+        "properties": { "status": { "type": "string" } }
+      }
+    }
+  }
+}

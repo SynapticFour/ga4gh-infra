@@ -60,9 +60,8 @@ impl AppState {
     }
 }
 
-/// Build the visa registry HTTP router.
-pub fn build_router(state: Arc<AppState>) -> Router {
-    Router::new()
+fn http_routes() -> ga4gh_http::Routed<Arc<AppState>> {
+    ga4gh_http::Routed::new()
         .route(
             "/visas",
             post(handlers::create_visa).get(handlers::list_visas),
@@ -72,6 +71,18 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/revoked-jtis", get(handlers::list_revoked_jtis))
         .route("/service-info", get(handlers::service_info))
         .route("/health", get(ga4gh_http::health))
+        .with_openapi(crate::openapi::document())
+}
+
+/// Path templates this service registers, in Axum syntax.
+pub fn registered_paths() -> Vec<String> {
+    http_routes().paths().to_vec()
+}
+
+/// Build the visa registry HTTP router.
+pub fn build_router(state: Arc<AppState>) -> Router {
+    http_routes()
+        .into_router()
         .layer(DefaultBodyLimit::max(1024 * 1024))
         .layer(axum::middleware::from_fn(ga4gh_http::security_headers))
         .layer(TraceLayer::new_for_http())

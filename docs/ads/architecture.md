@@ -35,7 +35,7 @@ flowchart LR
 
 - `crates/ga4gh-types/src/ads.rs` — shared domain types
 - `crates/access-decision-service/` — HTTP API, persistence, workflows
-- `docs/ads/openapi.yaml` — OpenAPI 3.0 specification
+- `docs/ads/openapi.yaml` — OpenAPI 3.0 specification, served at `GET /openapi.json`
 
 ## Security model
 

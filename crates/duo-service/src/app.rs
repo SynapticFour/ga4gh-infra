@@ -32,14 +32,25 @@ impl AppState {
     }
 }
 
-/// Build the DUO service HTTP router.
-pub fn build_router(state: Arc<AppState>) -> Router {
-    Router::new()
+fn http_routes() -> ga4gh_http::Routed<Arc<AppState>> {
+    ga4gh_http::Routed::new()
         .route("/terms", get(handlers::list_terms))
         .route("/terms/:code", get(handlers::get_term))
         .route("/match", post(handlers::match_duo))
         .route("/service-info", get(handlers::service_info))
         .route("/health", get(ga4gh_http::health))
+        .with_openapi(crate::openapi::document())
+}
+
+/// Path templates this service registers, in Axum syntax.
+pub fn registered_paths() -> Vec<String> {
+    http_routes().paths().to_vec()
+}
+
+/// Build the DUO service HTTP router.
+pub fn build_router(state: Arc<AppState>) -> Router {
+    http_routes()
+        .into_router()
         .layer(DefaultBodyLimit::max(1024 * 1024))
         .layer(axum::middleware::from_fn(ga4gh_http::security_headers))
         .layer(TraceLayer::new_for_http())

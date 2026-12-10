@@ -4,6 +4,8 @@ All services load TOML configuration files. Environment variables override or su
 
 Example files live in [`config/`](../config/). Docker uses [`docker/config/`](../docker/config/).
 
+Each public service also serves its HTTP interface as OpenAPI 3 at `GET /openapi.json`. `GET /docs` is a page that loads that document. The access decision service serves [`docs/ads/openapi.yaml`](ads/openapi.yaml). The other services describe the routes they register.
+
 ---
 
 ## aai-broker
@@ -237,7 +239,7 @@ Same shape as visa-registry (`driver`, `url`, `url_env`, `auto_migrate`). Defaul
 |-------|------|-------------|
 | `urls` | string[] | HTTP endpoints that receive POSTed audit events |
 
-Researcher routes use Bearer JWT; DAC/admin routes use `X-API-Key`. OpenAPI: [`docs/ads/openapi.yaml`](ads/openapi.yaml).
+Researcher routes use Bearer JWT; DAC/admin routes use `X-API-Key`. OpenAPI: [`docs/ads/openapi.yaml`](ads/openapi.yaml), served at `GET /openapi.json`. `GET /docs` loads that document.
 
 ---
 

@@ -12,6 +12,7 @@ pub mod seeds;
 pub mod startup;
 
 pub mod app;
+mod openapi;
 
 pub use config::AgreementRegistryConfig;
 pub use error::AgreementRegistryError;

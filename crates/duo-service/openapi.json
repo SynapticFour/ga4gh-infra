@@ -1,0 +1,181 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "GA4GH DUO Service",
+    "version": "0.2.13",
+    "description": "HTTP interface of the DUO service: the embedded Data Use Ontology catalog and dataset-to-intended-use matching. This document lists the routes the service registers."
+  },
+  "servers": [{ "url": "/" }],
+  "paths": {
+    "/terms": {
+      "get": {
+        "summary": "List non-obsolete DUO terms",
+        "responses": {
+          "200": {
+            "description": "Catalog terms.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["terms"],
+                  "properties": {
+                    "terms": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Term" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/terms/{code}": {
+      "get": {
+        "summary": "Fetch one DUO term",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "DUO shorthand or OBO identifier, for example GRU."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The term, including obsolete terms when the code is known.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Term" } } }
+          },
+          "404": { "description": "Unknown DUO term." }
+        }
+      }
+    },
+    "/match": {
+      "post": {
+        "summary": "Compare dataset DUO codes with an intended use",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/MatchRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Whether the intended use satisfies the dataset codes.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/MatchResponse" } }
+            }
+          },
+          "400": { "description": "dataset_duo or intended_use is empty, or a code is unknown." }
+        }
+      }
+    },
+    "/service-info": {
+      "get": {
+        "summary": "GA4GH service info",
+        "responses": {
+          "200": {
+            "description": "Service metadata for this DUO service.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ServiceInfo" } } }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Liveness",
+        "responses": {
+          "200": {
+            "description": "Process is serving.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Health" } } }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "summary": "This OpenAPI document",
+        "responses": { "200": { "description": "OpenAPI 3 JSON." } }
+      }
+    },
+    "/docs": {
+      "get": {
+        "summary": "Swagger UI for this document",
+        "responses": { "200": { "description": "HTML page that loads /openapi.json." } }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Term": {
+        "type": "object",
+        "required": ["code", "obo_id", "label", "definition", "category", "obsolete"],
+        "properties": {
+          "code": { "type": "string" },
+          "obo_id": { "type": "string" },
+          "label": { "type": "string" },
+          "definition": { "type": "string" },
+          "category": { "type": "string", "description": "permission or modifier." },
+          "obsolete": { "type": "boolean" }
+        }
+      },
+      "MatchRequest": {
+        "type": "object",
+        "required": ["dataset_duo", "intended_use"],
+        "properties": {
+          "dataset_duo": { "type": "array", "items": { "type": "string" } },
+          "intended_use": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "MatchResponse": {
+        "type": "object",
+        "required": ["permitted", "reason", "matched_codes", "missing_codes"],
+        "properties": {
+          "permitted": { "type": "boolean" },
+          "reason": { "type": "string" },
+          "matched_codes": { "type": "array", "items": { "type": "string" } },
+          "missing_codes": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "ServiceInfo": {
+        "type": "object",
+        "required": ["id", "name", "type", "organization", "version"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "type": {
+            "type": "object",
+            "required": ["group", "artifact", "version"],
+            "properties": {
+              "group": { "type": "string" },
+              "artifact": { "type": "string" },
+              "version": { "type": "string" }
+            }
+          },
+          "organization": {
+            "type": "object",
+            "required": ["name", "url"],
+            "properties": {
+              "name": { "type": "string" },
+              "url": { "type": "string" },
+              "contactUrl": { "type": "string" }
+            }
+          },
+          "version": { "type": "string" },
+          "description": { "type": "string" },
+          "documentationUrl": { "type": "string" },
+          "createdAt": { "type": "string" },
+          "updatedAt": { "type": "string" },
+          "environment": { "type": "string" }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": ["status"],
+        "properties": { "status": { "type": "string" } }
+      }
+    }
+  }
+}
