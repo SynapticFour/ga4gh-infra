@@ -4,6 +4,12 @@ Identity-plane hardening for institute production. From `ga4gh-infra-v0.2.13` th
 
 ## [Unreleased]
 
+## [ga4gh-infra-v0.2.15] - 2026-12-10
+
+Image tags are `:0.2.15`. Crate `version` is `0.2.15`. `0.2.14` is not retagged. Its Docker Release did not publish images: the access decision service and the all-in-one image compile `docs/ads/openapi.yaml`, and those Dockerfiles did not copy `docs/`.
+
+- The access decision service image and the all-in-one image copy `docs/ads` before `cargo build`, so `GET /openapi.json` can embed that document.
+
 ## [ga4gh-infra-v0.2.14] - 2026-12-10
 
 Image tags are `:0.2.14`. Crate `version` is `0.2.14`, so `/service-info` reports the same number as the image.

@@ -1,7 +1,7 @@
 [package]
 name = "duo-service"
 description = "Data Use Ontology term resolution and matching API"
-version = "0.2.14"
+version = "0.2.15"
 publish = false
 edition.workspace = true
 rust-version.workspace = true
