@@ -18,12 +18,11 @@ GA4GH is a set of shared interfaces for genomic and health data. A Passport is a
 - The broker is a relying party. Researchers sign in at the institute. `mock-idp` is only a test identity provider.
 - `make prove` runs the workspace tests. It does not need Docker.
 - `make up` starts the Compose stack. That is the supported path.
-- Crate versions in this workspace are 0.1.0. The stack tag is `ga4gh-infra-v0.2.12`. Those are different numbers on purpose. Image labels in `docker/.env.example` use 0.2.12. Registry: WEB-VERSION-002.
+- Crate versions in this workspace are 0.2.15, the same number as git tag `ga4gh-infra-v0.2.15`. That tag is this default branch (`e228e83a6458e6a24945305190f5cfae821c6beb`). Image labels in `docker/.env.example` use 0.2.15. Through `0.2.12` the crates stayed at 0.1.0 while the image tag moved. Registry: WEB-VERSION-002.
 
 ## Limits
 
 - Early use names the Compose path only. Helm under `deploy/k8s/chart` is a sketch. Registry: GA4GH-INFRA-MATURITY-001.
-- The tag `ga4gh-infra-v0.2.8` peels to `4e2f60488bdcc5aea909bbc2238000e49431d076`. This default branch is `97a8a61992b20d8a6fc48edf1739d8c5fa01ab05`, twelve commits after that tag. The tag is not this commit.
 - There is no third-party security audit. A green library test is not GA4GH certification. Registry: TOOL-GA4GH-INFRA-STATUS-001.
 - The library check and the Compose job start when someone asks. They do not run on every push.
 - Passport and visa flows may involve identifiable researcher data. This page is not legal advice. See [docs/limitations.md](docs/limitations.md).
