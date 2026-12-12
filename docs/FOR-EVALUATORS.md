@@ -8,7 +8,7 @@ Factual snapshot of this repository. Not a sales brief. Not legal advice.
 
 One maintainer organisation. **No** independent third-party security audit ([limitations.md](limitations.md)). Not GA4GH certification.
 
-Crate versions in this workspace are **0.1.0**. The stack tag `ga4gh-infra-v0.2.8` peels to `4e2f60488bdcc5aea909bbc2238000e49431d076`. The default branch this page was written from is `97a8a61992b20d8a6fc48edf1739d8c5fa01ab05`, twelve commits after that tag. The tag is not this commit.
+Crate versions in this workspace are **0.2.15**. Git tag `ga4gh-infra-v0.2.15` is this default branch (`e228e83a6458e6a24945305190f5cfae821c6beb`). Through `0.2.12` the crates stayed at 0.1.0 while the image tag moved.
 
 ## License
 
