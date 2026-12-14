@@ -28,6 +28,14 @@ Full broker TOML: [`config/broker.keycloak.example.toml`](../config/broker.keycl
 
 Optional: mapper for `eduperson_scoped_affiliation` if you populate `claim_mapping.affiliation`.
 
+### Single sign-on and logout
+
+One Keycloak session serves every app that signs in through the broker.
+
+- **Silent sign-in.** An app sends `GET /login/{idp}?prompt=none&return_url=…`. With a Keycloak session the browser comes back signed in without a form. Without one it comes back to `return_url` with `error=login_required` (query mode: `?error=login_required&state=…`; fragment mode: `#error=login_required`), and the app shows its sign-in button. The broker forwards only `none` and `login`.
+- **Role switch.** `prompt=login` shows the Keycloak form even with a session, so a second user can sign in.
+- **Logout.** `GET /logout?return_url=…&id_token_hint=…` sends the browser to Keycloak's `end_session_endpoint` and then to `return_url`. Query-mode clients get the upstream `id_token` from `/oauth/token`; with it Keycloak skips its confirmation page. Add each `return_url` to the client's *Valid post logout redirect URIs*. Passports already issued stay valid until they expire, so apps drop their own session first.
+
 ### Private CA
 
 OIDC discovery and the JWKS fetch use the broker's reqwest client. That client is rustls with bundled webpki roots (`rustls-tls` → `rustls-tls-webpki-roots`). It does not use `rustls-native-certs` and it does not read `SSL_CERT_FILE`.
@@ -62,6 +70,8 @@ Use the IdP’s OIDC OP plugin (not SAML ACS). Redirect URI and issuer come from
 ## Checklist
 
 - [ ] `/login/{idp_name}` redirects to the IdP
+- [ ] With a Keycloak session, `/login/{idp_name}?prompt=none` returns without a form; without one, it returns `error=login_required` to the app
+- [ ] `/logout` ends the Keycloak session and lands on `return_url`
 - [ ] Callback returns a Passport; `/userinfo` shows `sub`
 - [ ] `groups` in the Passport includes the admin and DAC values you configured
 - [ ] `allowed_return_url_origins` includes only admin-ui (and other first-party UIs)

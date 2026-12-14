@@ -4,6 +4,8 @@ Identity-plane hardening for institute production. From `ga4gh-infra-v0.2.13` th
 
 ## [Unreleased]
 
+- **Broker single sign-on.** `/login` and `/login/{idp}` forward `prompt=none` (silent sign-in) and `prompt=login` (force the form); other values answer 400. After `prompt=none` without an upstream session, the callback returns the browser to `return_url` with `error=login_required` instead of an error page, only when the RP session cookie and state match. New `GET /logout` sends the browser to the upstream `end_session_endpoint` (from discovery) with `client_id`, `post_logout_redirect_uri` and an optional `id_token_hint`. See [docs/idp-integration.md](docs/idp-integration.md#single-sign-on-and-logout).
+
 ## [ga4gh-infra-v0.2.15] - 2026-12-10
 
 Image tags are `:0.2.15`. Crate `version` is `0.2.15`. `0.2.14` is not retagged. Its Docker Release did not publish images: the access decision service and the all-in-one image compile `docs/ads/openapi.yaml`, and those Dockerfiles did not copy `docs/`.

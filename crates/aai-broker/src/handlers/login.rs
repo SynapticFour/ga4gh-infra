@@ -30,6 +30,8 @@ pub struct LoginQuery {
     pub login_hint: Option<String>,
     /// Opaque nonce for the confidential client (required when `response_mode=query`).
     pub nonce: Option<String>,
+    /// Optional OIDC `prompt`: `none` (silent sign-in) or `login` (force the form).
+    pub prompt: Option<String>,
 }
 
 /// Start the upstream OIDC flow using the default configured IdP.
@@ -63,7 +65,7 @@ fn origin_key(parsed: &Url) -> Option<String> {
     ))
 }
 
-fn validate_return_url(
+pub(crate) fn validate_return_url(
     raw: &str,
     allowed_origins: &[String],
     allow_localhost_http: bool,
@@ -106,6 +108,7 @@ async fn start_login(
     query: LoginQuery,
     headers: HeaderMap,
 ) -> Result<Response, BrokerError> {
+    let prompt = crate::upstream::normalize_prompt(query.prompt.as_deref())?;
     let idp = match idp_name {
         Some(name) => state.upstream.get(&name)?,
         None => state.upstream.default()?,
@@ -142,7 +145,7 @@ async fn start_login(
         (None, None, None)
     };
 
-    let auth = idp.authorization_request(query.login_hint.as_deref())?;
+    let auth = idp.authorization_request(query.login_hint.as_deref(), prompt)?;
     if !state
         .login_limiter
         .allow(&ga4gh_http::client_key(&headers))

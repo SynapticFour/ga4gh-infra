@@ -43,6 +43,9 @@ pub async fn callback(
     Query(query): Query<CallbackQuery>,
     headers: HeaderMap,
 ) -> Result<Response, BrokerError> {
+    if let Some(response) = silent_login_failure(&state, &query, &headers)? {
+        return Ok(response);
+    }
     if query.error.is_some() || query.code.is_none() || query.state.is_none() {
         tracing::warn!(
             reason = "idp_error_or_missing_code",
@@ -238,6 +241,73 @@ pub async fn callback(
     Ok(response)
 }
 
+/// Upstream errors that mean "no single sign-on session" after `prompt=none`.
+const SILENT_LOGIN_ERRORS: &[&str] = &[
+    "login_required",
+    "interaction_required",
+    "consent_required",
+    "account_selection_required",
+];
+
+/// After `prompt=none` the IdP answers `login_required` when nobody is signed in.
+/// Send the browser back to the validated `return_url` with `error=login_required`
+/// (and the client's `state` in query mode) so the app can show its sign-in
+/// button instead of a broker error page. Only when the RP session cookie and
+/// CSRF state match; anything else stays a plain authentication failure.
+fn silent_login_failure(
+    state: &AppState,
+    query: &CallbackQuery,
+    headers: &HeaderMap,
+) -> Result<Option<Response>, BrokerError> {
+    let Some(error) = query.error.as_deref() else {
+        return Ok(None);
+    };
+    if !SILENT_LOGIN_ERRORS.contains(&error) {
+        return Ok(None);
+    }
+    let Some(session) = headers
+        .get(header::COOKIE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(parse_session_cookie)
+        .and_then(|raw| state.sessions.parse_cookie_value(raw).ok())
+    else {
+        return Ok(None);
+    };
+    if validate_csrf_state(&session, query.state.as_deref().unwrap_or_default()).is_err() {
+        return Ok(None);
+    }
+    let Some(return_url) = session.return_url.as_deref() else {
+        return Ok(None);
+    };
+    let mut location = Url::parse(return_url).map_err(|_| BrokerError::AuthenticationFailed)?;
+    if session.response_mode == "query" {
+        let mut pairs = location.query_pairs_mut();
+        pairs.append_pair("error", "login_required");
+        if let Some(client_state) = session.client_state.as_deref() {
+            pairs.append_pair("state", client_state);
+        }
+    } else {
+        location.set_fragment(Some("error=login_required"));
+    }
+    tracing::info!(
+        audit = true,
+        event = "login.silent_failed",
+        idp = %session.idp_name,
+        idp_error = error,
+        "silent sign-in found no upstream session"
+    );
+    let mut response = Redirect::temporary(location.as_str()).into_response();
+    response.headers_mut().append(
+        header::SET_COOKIE,
+        state
+            .sessions
+            .clear_set_cookie()
+            .parse()
+            .map_err(|err| BrokerError::Internal(format!("invalid Set-Cookie header: {err}")))?,
+    );
+    Ok(Some(response))
+}
+
 fn validate_csrf_state(
     session: &crate::session::RpSession,
     returned_state: &str,
@@ -352,5 +422,141 @@ mod tests {
 
         assert!(validate_csrf_state(&session, "expected-state").is_ok());
         assert!(validate_csrf_state(&session, "wrong-state").is_err());
+    }
+}
+
+#[cfg(test)]
+mod sso_tests {
+    use axum::body::Body;
+    use axum::http::{header, Request, StatusCode};
+    use tower::ServiceExt;
+
+    use crate::app::build_router;
+    use crate::session::{unix_now, RpSession};
+    use crate::test_support::test_state;
+
+    fn rp_session(response_mode: &str, return_url: Option<&str>) -> RpSession {
+        RpSession {
+            idp_name: "keycloak".into(),
+            csrf_state: "csrf-1".into(),
+            pkce_verifier: "verifier".into(),
+            nonce: Some("nonce".into()),
+            created_at: unix_now(),
+            return_url: return_url.map(str::to_string),
+            response_mode: response_mode.into(),
+            client_state: (response_mode == "query").then(|| "client-state".to_string()),
+            code_challenge: None,
+            client_nonce: None,
+        }
+    }
+
+    async fn call(uri: &str, cookie: Option<String>) -> axum::response::Response {
+        let state = test_state();
+        let mut request = Request::builder().uri(uri);
+        if let Some(set_cookie) = cookie {
+            let pair = set_cookie.split(';').next().unwrap_or_default().to_string();
+            request = request.header(header::COOKIE, pair);
+        }
+        build_router(state)
+            .oneshot(request.body(Body::empty()).expect("request"))
+            .await
+            .expect("response")
+    }
+
+    fn cookie_for(session: &RpSession) -> String {
+        test_state()
+            .sessions
+            .create_set_cookie(session)
+            .expect("cookie")
+    }
+
+    fn location(response: &axum::response::Response) -> String {
+        response
+            .headers()
+            .get(header::LOCATION)
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or_default()
+            .to_string()
+    }
+
+    #[tokio::test]
+    async fn login_required_returns_to_query_client_with_state() {
+        let session = rp_session("query", Some("https://demo.example/site-api/auth/callback"));
+        let response = call(
+            "/callback?error=login_required&state=csrf-1",
+            Some(cookie_for(&session)),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::TEMPORARY_REDIRECT);
+        assert_eq!(
+            location(&response),
+            "https://demo.example/site-api/auth/callback?error=login_required&state=client-state"
+        );
+    }
+
+    #[tokio::test]
+    async fn login_required_returns_to_fragment_client() {
+        let session = rp_session("fragment", Some("https://ui.demo.example/"));
+        let response = call(
+            "/callback?error=login_required&state=csrf-1",
+            Some(cookie_for(&session)),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::TEMPORARY_REDIRECT);
+        assert_eq!(
+            location(&response),
+            "https://ui.demo.example/#error=login_required"
+        );
+    }
+
+    #[tokio::test]
+    async fn login_required_without_matching_state_is_rejected() {
+        let session = rp_session("query", Some("https://demo.example/cb"));
+        let response = call(
+            "/callback?error=login_required&state=other",
+            Some(cookie_for(&session)),
+        )
+        .await;
+        assert_ne!(response.status(), StatusCode::TEMPORARY_REDIRECT);
+    }
+
+    #[tokio::test]
+    async fn login_required_without_cookie_is_rejected() {
+        let response = call("/callback?error=login_required&state=csrf-1", None).await;
+        assert_ne!(response.status(), StatusCode::TEMPORARY_REDIRECT);
+    }
+
+    #[tokio::test]
+    async fn other_upstream_errors_stay_rejected() {
+        let session = rp_session("query", Some("https://demo.example/cb"));
+        let response = call(
+            "/callback?error=access_denied&state=csrf-1",
+            Some(cookie_for(&session)),
+        )
+        .await;
+        assert_ne!(response.status(), StatusCode::TEMPORARY_REDIRECT);
+    }
+
+    #[tokio::test]
+    async fn logout_refuses_a_return_url_outside_the_allowlist() {
+        let response = call("/logout?return_url=https://evil.example/", None).await;
+        assert_ne!(response.status(), StatusCode::TEMPORARY_REDIRECT);
+    }
+
+    #[tokio::test]
+    async fn login_refuses_unknown_prompt_values() {
+        let response = call("/login?prompt=consent", None).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    }
+
+    #[test]
+    fn prompt_accepts_only_none_and_login() {
+        use crate::upstream::normalize_prompt;
+        assert_eq!(normalize_prompt(None).unwrap(), None);
+        assert_eq!(normalize_prompt(Some("")).unwrap(), None);
+        assert_eq!(normalize_prompt(Some("none")).unwrap(), Some("none"));
+        assert_eq!(normalize_prompt(Some("login")).unwrap(), Some("login"));
+        assert!(normalize_prompt(Some("consent")).is_err());
+        assert!(normalize_prompt(Some("none login")).is_err());
     }
 }
