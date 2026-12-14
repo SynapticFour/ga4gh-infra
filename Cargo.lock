@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "aai-broker"
-version = "0.2.15"
+version = "0.2.16"
 dependencies = [
  "anyhow",
  "axum 0.7.9",
@@ -38,7 +38,7 @@ dependencies = [
 
 [[package]]
 name = "access-decision-service"
-version = "0.2.15"
+version = "0.2.16"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -68,7 +68,7 @@ dependencies = [
 
 [[package]]
 name = "admin-ui"
-version = "0.2.15"
+version = "0.2.16"
 dependencies = [
  "anyhow",
  "askama",
@@ -96,7 +96,7 @@ dependencies = [
 
 [[package]]
 name = "agreement-registry"
-version = "0.2.15"
+version = "0.2.16"
 dependencies = [
  "anyhow",
  "axum 0.7.9",
@@ -1095,7 +1095,7 @@ checksum = "1aaf95b3e5c8f23aa320147307562d361db0ae0d51242340f558153b4eb2439b"
 
 [[package]]
 name = "duo-service"
-version = "0.2.15"
+version = "0.2.16"
 dependencies = [
  "anyhow",
  "axum 0.7.9",
@@ -1411,7 +1411,7 @@ dependencies = [
 
 [[package]]
 name = "ga4gh-clearinghouse"
-version = "0.2.15"
+version = "0.2.16"
 dependencies = [
  "async-trait",
  "axum 0.7.9",
@@ -1434,7 +1434,7 @@ dependencies = [
 
 [[package]]
 name = "ga4gh-dev-seed"
-version = "0.2.15"
+version = "0.2.16"
 dependencies = [
  "anyhow",
  "clap",
@@ -1451,7 +1451,7 @@ dependencies = [
 
 [[package]]
 name = "ga4gh-e2e"
-version = "0.2.15"
+version = "0.2.16"
 dependencies = [
  "ga4gh-clearinghouse",
  "ga4gh-types",
@@ -1464,7 +1464,7 @@ dependencies = [
 
 [[package]]
 name = "ga4gh-http"
-version = "0.2.15"
+version = "0.2.16"
 dependencies = [
  "axum 0.7.9",
  "hmac 0.12.1",
@@ -1477,7 +1477,7 @@ dependencies = [
 
 [[package]]
 name = "ga4gh-infra-cli"
-version = "0.2.15"
+version = "0.2.16"
 dependencies = [
  "aai-broker",
  "access-decision-service",
@@ -1503,7 +1503,7 @@ dependencies = [
 
 [[package]]
 name = "ga4gh-integration"
-version = "0.2.15"
+version = "0.2.16"
 dependencies = [
  "access-decision-service",
  "ga4gh-types",
@@ -1517,7 +1517,7 @@ dependencies = [
 
 [[package]]
 name = "ga4gh-types"
-version = "0.2.15"
+version = "0.2.16"
 dependencies = [
  "chrono",
  "serde",
@@ -2364,7 +2364,7 @@ dependencies = [
 
 [[package]]
 name = "mock-idp"
-version = "0.2.15"
+version = "0.2.16"
 dependencies = [
  "anyhow",
  "axum 0.7.9",
@@ -3446,7 +3446,7 @@ checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
 
 [[package]]
 name = "sample-resource"
-version = "0.2.15"
+version = "0.2.16"
 dependencies = [
  "anyhow",
  "axum 0.7.9",
@@ -3699,7 +3699,7 @@ dependencies = [
 
 [[package]]
 name = "service-registry"
-version = "0.2.15"
+version = "0.2.16"
 dependencies = [
  "anyhow",
  "axum 0.7.9",
@@ -4769,7 +4769,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "visa-registry"
-version = "0.2.15"
+version = "0.2.16"
 dependencies = [
  "anyhow",
  "axum 0.7.9",

@@ -4,6 +4,10 @@ Identity-plane hardening for institute production. From `ga4gh-infra-v0.2.13` th
 
 ## [Unreleased]
 
+## [ga4gh-infra-v0.2.16] - 2026-12-14
+
+Image tags are `:0.2.16`. Crate `version` is `0.2.16`.
+
 - **Broker single sign-on.** `/login` and `/login/{idp}` forward `prompt=none` (silent sign-in) and `prompt=login` (force the form); other values answer 400. After `prompt=none` without an upstream session, the callback returns the browser to `return_url` with `error=login_required` instead of an error page, only when the RP session cookie and state match. New `GET /logout` sends the browser to the upstream `end_session_endpoint` (from discovery) with `client_id`, `post_logout_redirect_uri` and an optional `id_token_hint`. See [docs/idp-integration.md](docs/idp-integration.md#single-sign-on-and-logout).
 - **admin-ui in German and French.** `?lang=`, the `admin_lang` cookie or `Accept-Language` pick English, German or French; links in the sidebar and on the sign-in page switch. A response layer translates the rendered HTML from one catalog; a test fails when a template text has no entry.
 - **admin-ui single sign-on.** With `silent_sso` (default on) `/login` first tries a silent sign-in at the broker; sign-out also ends the IdP session through `/logout`. See [docs/admin-ui/configuration.md](docs/admin-ui/configuration.md).
