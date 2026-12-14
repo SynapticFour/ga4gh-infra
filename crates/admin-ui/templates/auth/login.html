@@ -9,8 +9,10 @@
   <div class="login-page">
     <div class="login-box">
       <h1>GA4GH Admin</h1>
+      {% if signed_out %}<p class="note">Signed out. Sign in again to continue.</p>{% endif %}
       <p class="note">Sign in with your institutional identity via the GA4GH AAI broker.</p>
       <p><a class="btn btn-primary" href="{{ broker_login_url }}">Continue to broker login</a></p>
+      <p class="lang-switch" aria-label="Language"><a href="?sso=0&amp;lang=en" hreflang="en">English</a> · <a href="?sso=0&amp;lang=de" hreflang="de">Deutsch</a> · <a href="?sso=0&amp;lang=fr" hreflang="fr">Français</a></p>
     </div>
   </div>
 </body>

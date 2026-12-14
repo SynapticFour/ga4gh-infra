@@ -38,7 +38,7 @@
 {% if is_admin %}
 <h3>Signing keys</h3>
 {% if signing_rotation_warning %}
-<div class="degraded">Signing key rotation is due soon{% if let Some(due) = signing_rotation_due %} (scheduled {{ due }}){% endif %}.</div>
+<div class="degraded">{% if let Some(due) = signing_rotation_due %}Signing key rotation is due soon (scheduled {{ due }}).{% else %}Signing key rotation is due soon.{% endif %}</div>
 {% endif %}
 {% if let Some(kid) = signing_kid %}
 <p class="note">Current key: <code>{{ kid }}</code> ({{ signing_algorithm.as_deref().unwrap_or("RS256") }}). Private keys are never shown. See <a href="/system">System</a> for JWKS.</p>

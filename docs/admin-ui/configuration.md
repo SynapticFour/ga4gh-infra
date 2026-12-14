@@ -49,6 +49,11 @@ Copy from `config/admin-ui.example.toml` for local development.
 | `environment` | no | `development` / `dev` / `prod` — documented bootstrap secrets are rejected outside development |
 | `secure_cookies` | no | Override; defaults to true when `public_base_url` is `https://` |
 | `static_dir` | no | Override path to static assets (default: crate `static/`) |
+| `silent_sso` | no | Default `true`. `/login` first asks the broker for a silent sign-in (`prompt=none`); someone signed in at the IdP comes straight back signed in, everyone else sees the sign-in page. Sign-out also ends the IdP session through the broker `/logout`. Needs ga4gh-infra 0.2.16+ broker and the admin `…/login?sso=0&state=out` URL in the IdP client's post-logout redirect URIs. Set `false` for the old button-only flow. |
+
+## Languages
+
+The UI speaks English, German and French. The language comes from `?lang=en|de|fr` (also stored in the `admin_lang` cookie), then that cookie, then the browser's `Accept-Language`; anything else is English. The links at the bottom of the sidebar and on the sign-in page switch it. Templates stay English; a response layer translates the rendered HTML from `src/i18n_catalog.rs`, and a test fails when a template text has no entry. Data (names, IDs, DUO labels, JSON in `<code>`, `<pre>`, `<textarea>`) is not translated.
 
 ## Environment
 

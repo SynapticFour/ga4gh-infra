@@ -18,6 +18,10 @@
       var params = new URLSearchParams(hash);
       var token = params.get('access_token');
       var status = document.getElementById('status');
+      if (params.get('error') === 'login_required') {
+        window.location.replace('{{ public_base_url }}/login?sso=0');
+        return;
+      }
       if (!token) {
         status.textContent = 'No access_token in URL fragment. Return to login and try again.';
         return;
