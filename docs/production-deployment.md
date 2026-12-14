@@ -248,12 +248,12 @@ Changes from dev stack:
 | Dev API keys in compose | Secrets from env file / secret manager |
 | `external_url = http://localhost:...` | Public `https://...` URLs |
 
-Pin image versions in `.env` to the **stack** tag (`ga4gh-infra-v0.2.15` → `:0.2.15`). Do not use `ga4gh-infra-v0.1.0`:
+Pin image versions in `.env` to the **stack** tag (`ga4gh-infra-v0.2.16` → `:0.2.16`). Do not use `ga4gh-infra-v0.1.0`:
 
 ```env
 GA4GH_IMAGE_PREFIX=ghcr.io/synapticfour
-AAI_BROKER_VERSION=0.2.15
-VISA_REGISTRY_VERSION=0.2.15
+AAI_BROKER_VERSION=0.2.16
+VISA_REGISTRY_VERSION=0.2.16
 ```
 
 Start internal stack, then reverse proxy:
