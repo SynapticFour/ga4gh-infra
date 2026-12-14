@@ -47,6 +47,15 @@ pub struct AdminUiConfig {
     /// Optional ISO-8601 date when broker signing keys should be rotated (dashboard warning).
     #[serde(default)]
     pub signing_key_rotation_due: Option<String>,
+    /// Try a silent sign-in (`prompt=none` at the broker) before showing the
+    /// sign-in page, and end the IdP session on sign-out. Needs a broker that
+    /// forwards `prompt` (ga4gh-infra 0.2.16+).
+    #[serde(default = "default_silent_sso")]
+    pub silent_sso: bool,
+}
+
+fn default_silent_sso() -> bool {
+    true
 }
 
 fn default_broker_config_path() -> String {

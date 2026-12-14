@@ -148,6 +148,7 @@ fn http_routes() -> ga4gh_http::Routed<Arc<AppState>> {
         .route("/login", get(handlers::login_default))
         .route("/login/:idp_name", get(handlers::login_named))
         .route("/callback", get(handlers::callback))
+        .route("/logout", get(handlers::logout))
         .route("/oauth/token", post(handlers::oauth_token))
         .route(
             "/.well-known/openid-configuration",

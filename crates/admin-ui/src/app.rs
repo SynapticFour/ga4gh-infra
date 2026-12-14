@@ -87,6 +87,7 @@ pub fn build_router(state: AppState) -> Router {
             post(handlers::system::delete_mapping),
         )
         .nest_service("/static", ServeDir::new(static_dir))
+        .layer(axum::middleware::from_fn(crate::i18n::layer))
         .layer(DefaultBodyLimit::max(1024 * 1024))
         .layer(axum::middleware::from_fn(ga4gh_http::security_headers))
         .layer(TraceLayer::new_for_http())

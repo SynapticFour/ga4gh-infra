@@ -39,6 +39,21 @@ pub struct UpstreamIdp {
     pub scopes: Vec<String>,
     /// Claim mapping configuration.
     pub config: UpstreamIdpConfig,
+    /// RP-initiated logout endpoint from discovery (`end_session_endpoint`), if the IdP has one.
+    pub end_session_endpoint: Option<String>,
+}
+
+/// OIDC `prompt` values the broker forwards upstream. `none` asks for a silent
+/// sign-in (single sign-on); `login` forces the credential form (role switch).
+pub fn normalize_prompt(raw: Option<&str>) -> Result<Option<&'static str>, BrokerError> {
+    match raw.map(str::trim).filter(|value| !value.is_empty()) {
+        None => Ok(None),
+        Some("none") => Ok(Some("none")),
+        Some("login") => Ok(Some("login")),
+        Some(_) => Err(BrokerError::BadRequest(
+            "prompt must be none or login".into(),
+        )),
+    }
 }
 
 /// Registry of discovered upstream IdP clients keyed by configured name.
@@ -118,6 +133,7 @@ impl UpstreamIdp {
     pub fn authorization_request(
         &self,
         login_hint: Option<&str>,
+        prompt: Option<&str>,
     ) -> Result<AuthorizationRequest, BrokerError> {
         let (pkce_challenge, pkce_verifier) = PkceCodeChallenge::new_random_sha256();
         let mut request = self
@@ -134,6 +150,9 @@ impl UpstreamIdp {
         }
         if let Some(hint) = login_hint.filter(|h| !h.is_empty() && h.len() <= 128) {
             request = request.add_extra_param("login_hint", hint);
+        }
+        if let Some(prompt) = prompt {
+            request = request.add_extra_param("prompt", prompt);
         }
 
         let (auth_url, csrf_token, nonce) = request.url();
@@ -199,6 +218,7 @@ async fn discover_idp(
 ) -> Result<UpstreamIdp, BrokerError> {
     let issuer = IssuerUrl::new(config.issuer.clone())
         .map_err(|err| BrokerError::Config(format!("invalid issuer `{}`: {err}", config.name)))?;
+    let end_session_endpoint = discover_end_session(&config.issuer, http_client).await;
     let metadata = CoreProviderMetadata::discover_async(issuer, http_client)
         .await
         .map_err(|err| {
@@ -220,7 +240,23 @@ async fn discover_idp(
         client,
         scopes: config.scopes.clone(),
         config: config.clone(),
+        end_session_endpoint,
     })
+}
+
+/// Read `end_session_endpoint` from the discovery document. Core provider
+/// metadata does not carry it; a missing field only disables `/logout`.
+async fn discover_end_session(issuer: &str, http_client: &Client) -> Option<String> {
+    let url = format!(
+        "{}/.well-known/openid-configuration",
+        issuer.trim_end_matches('/')
+    );
+    let document: serde_json::Value = http_client.get(url).send().await.ok()?.json().await.ok()?;
+    document
+        .get("end_session_endpoint")
+        .and_then(|value| value.as_str())
+        .filter(|value| value.starts_with("https://") || value.starts_with("http://"))
+        .map(str::to_string)
 }
 
 struct CoreClientBuilder;

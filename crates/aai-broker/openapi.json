@@ -17,7 +17,8 @@
           { "$ref": "#/components/parameters/CodeChallenge" },
           { "$ref": "#/components/parameters/CodeChallengeMethod" },
           { "$ref": "#/components/parameters/LoginHint" },
-          { "$ref": "#/components/parameters/Nonce" }
+          { "$ref": "#/components/parameters/Nonce" },
+          { "$ref": "#/components/parameters/Prompt" }
         ],
         "responses": {
           "200": {
@@ -51,7 +52,8 @@
           { "$ref": "#/components/parameters/CodeChallenge" },
           { "$ref": "#/components/parameters/CodeChallengeMethod" },
           { "$ref": "#/components/parameters/LoginHint" },
-          { "$ref": "#/components/parameters/Nonce" }
+          { "$ref": "#/components/parameters/Nonce" },
+          { "$ref": "#/components/parameters/Prompt" }
         ],
         "responses": {
           "200": { "description": "JSON authorization URL when Accept contains application/json." },
@@ -66,7 +68,7 @@
         "parameters": [
           { "name": "code", "in": "query", "schema": { "type": "string" }, "description": "Authorization code from the upstream IdP." },
           { "name": "state", "in": "query", "schema": { "type": "string" }, "description": "CSRF state echoed by the upstream IdP." },
-          { "name": "error", "in": "query", "schema": { "type": "string" }, "description": "Upstream error code. The callback is rejected when this is present." }
+          { "name": "error", "in": "query", "schema": { "type": "string" }, "description": "Upstream error code. After prompt=none, login_required (and the other no-session errors) returns the browser to return_url with error=login_required; any other error is rejected." }
         ],
         "responses": {
           "200": {
@@ -77,7 +79,21 @@
               }
             }
           },
-          "307": { "description": "Redirect to return_url with the Passport in the fragment, or with a one-time code when response_mode is query." }
+          "307": { "description": "Redirect to return_url with the Passport in the fragment, or with a one-time code when response_mode is query. After a silent sign-in without an upstream session: error=login_required (query, with state) or #error=login_required." }
+        }
+      }
+    },
+    "/logout": {
+      "get": {
+        "summary": "End the upstream single sign-on session",
+        "description": "Redirects to the upstream end_session_endpoint with client_id, post_logout_redirect_uri and, when given, id_token_hint. Issued Passports stay valid until they expire. Without an upstream logout endpoint the browser goes straight to return_url.",
+        "parameters": [
+          { "name": "return_url", "in": "query", "required": true, "schema": { "type": "string" }, "description": "Landing page after logout. Same origin rules as /login." },
+          { "name": "id_token_hint", "in": "query", "schema": { "type": "string" }, "description": "Upstream ID token from the sign-in. Keycloak then skips its confirmation page." },
+          { "name": "idp", "in": "query", "schema": { "type": "string" }, "description": "Upstream IdP name. Default IdP when absent." }
+        ],
+        "responses": {
+          "307": { "description": "Redirect to the upstream logout endpoint, or to return_url." }
         }
       }
     },
@@ -307,6 +323,12 @@
         "in": "query",
         "schema": { "type": "string" },
         "description": "Optional username hint forwarded to the upstream IdP."
+      },
+      "Prompt": {
+        "name": "prompt",
+        "in": "query",
+        "schema": { "type": "string", "enum": ["none", "login"] },
+        "description": "Forwarded upstream. none signs in silently when the IdP already has a session; without one the browser returns to return_url with error=login_required. login shows the credential form even with a session (role switch)."
       },
       "Nonce": {
         "name": "nonce",

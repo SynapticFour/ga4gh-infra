@@ -1,6 +1,6 @@
 use askama::Template;
 use askama_axum::IntoResponse;
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{Redirect, Response};
 use axum::Form;
@@ -13,6 +13,15 @@ use crate::session::{clear_session_cookie, set_session_cookie, RequireAuth, User
 #[template(path = "auth/login.html")]
 struct LoginTemplate {
     broker_login_url: String,
+    signed_out: bool,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct LoginQuery {
+    /// `0` skips the silent sign-in (set after `login_required` and after sign-out).
+    pub sso: Option<String>,
+    /// `out` after sign-out: show the "signed out" line.
+    pub state: Option<String>,
 }
 
 #[derive(Template)]
@@ -31,17 +40,39 @@ pub struct SessionForm {
     pub access_token: String,
 }
 
-pub async fn login_page(State(state): State<SharedState>) -> impl IntoResponse {
+fn broker_login_url(state: &SharedState, prompt: Option<&str>) -> String {
     let return_url = format!(
         "{}/auth/callback",
         state.config.public_base_url.trim_end_matches('/')
     );
-    let broker_login_url = format!(
+    let mut url = format!(
         "{}/login?return_url={}",
         state.config.broker_public_url().trim_end_matches('/'),
         urlencoding::encode(&return_url)
     );
-    LoginTemplate { broker_login_url }.into_response()
+    if let Some(prompt) = prompt {
+        url.push_str("&prompt=");
+        url.push_str(prompt);
+    }
+    url
+}
+
+/// Sign-in page. With `silent_sso`, first ask the broker for a silent sign-in:
+/// someone already signed in at the IdP comes straight back signed in; otherwise
+/// the callback returns `login_required` and lands here with `sso=0`.
+pub async fn login_page(
+    State(state): State<SharedState>,
+    Query(query): Query<LoginQuery>,
+) -> Response {
+    let skip_silent = query.sso.as_deref() == Some("0");
+    if state.config.silent_sso && !skip_silent {
+        return Redirect::to(&broker_login_url(&state, Some("none"))).into_response();
+    }
+    LoginTemplate {
+        broker_login_url: broker_login_url(&state, None),
+        signed_out: query.state.as_deref() == Some("out"),
+    }
+    .into_response()
 }
 
 pub async fn callback_page(State(state): State<SharedState>) -> impl IntoResponse {
@@ -72,8 +103,22 @@ pub async fn establish_session(
     Ok((headers, StatusCode::NO_CONTENT).into_response())
 }
 
-pub async fn logout(_auth: RequireAuth, State(_state): State<SharedState>) -> Response {
+/// Drop the admin session. With `silent_sso`, also end the IdP session at the
+/// broker, or the next visit would sign in silently again.
+pub async fn logout(_auth: RequireAuth, State(state): State<SharedState>) -> Response {
     let mut headers = HeaderMap::new();
-    clear_session_cookie(&mut headers, _state.config.secure_cookies());
-    (headers, Redirect::to("/login")).into_response()
+    clear_session_cookie(&mut headers, state.config.secure_cookies());
+    if !state.config.silent_sso {
+        return (headers, Redirect::to("/login")).into_response();
+    }
+    let landing = format!(
+        "{}/login?sso=0&state=out",
+        state.config.public_base_url.trim_end_matches('/')
+    );
+    let location = format!(
+        "{}/logout?return_url={}",
+        state.config.broker_public_url().trim_end_matches('/'),
+        urlencoding::encode(&landing)
+    );
+    (headers, Redirect::to(&location)).into_response()
 }
