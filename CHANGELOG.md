@@ -4,6 +4,8 @@ Identity-plane hardening for institute production. From `ga4gh-infra-v0.2.13` th
 
 ## [Unreleased]
 
+- **Suite 2026.12 pins, updated 16 December 2026.** `VERSIONS.lock` names Ferrum v0.4.1 (`dfadea35`) and HelixTest v0.2.1 (`a40d150`). Companion pins only; nothing here builds against them.
+
 ## [ga4gh-infra-v0.2.16] - 2026-12-14
 
 Image tags are `:0.2.16`. Crate `version` is `0.2.16`.
