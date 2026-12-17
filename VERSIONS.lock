@@ -1,6 +1,6 @@
 # ga4gh-infra — optional companion pins (this product does not vendor Ferrum).
 #
-# Stack/deploy image tags follow ga4gh-infra-v* (currently 0.2.16). From 0.2.13 the crate
+# Stack/deploy image tags follow ga4gh-infra-v* (currently 0.2.17). From 0.2.13 the crate
 # version matches the stack tag — see docs/IDENTITY.md and docs/versioning.md.
 # Suite 2026.12 (synapticfour-business product/suite/suite-manifest.toml).
 

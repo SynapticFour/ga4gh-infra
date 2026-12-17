@@ -4,6 +4,10 @@ Identity-plane hardening for institute production. From `ga4gh-infra-v0.2.13` th
 
 ## [Unreleased]
 
+## [ga4gh-infra-v0.2.17] - 2026-12-18
+
+Image tags are `:0.2.17`. Crate `version` is `0.2.17`. Security release: upgrade from every earlier tag, and read the entries marked **Breaking** and **Check before upgrading** first.
+
 - **Security: ADS introspection could open datasets that were never granted.** Without `dataset_id` in the request, a grant for a dataset without `external_id` answered `active: true` for every resource, and a grant with one matched as a substring (`ds1` also opened `ds10`). `sample-resource` asks that way. Now `resource` must be the dataset UUID, its `external_id`, or an id below it after `:` or `/`. Requests that send `dataset_id` behave as before. Upgrade ADS if any resource service calls `/introspect` without `dataset_id`. See [docs/ads/integration.md](docs/ads/integration.md#passports).
 - **Security: ADS and admin-ui honour revoked Passports.** Both checked signature and expiry only. ADS `/introspect` now answers `active: false`, Bearer routes answer 401, and admin-ui refuses the sign-in. `JwksCache::verify_unrevoked` is new in `ga4gh-clearinghouse`.
 - **Security: no service starts with published secrets.** Outside development, broker, visa-registry, ADS, service-registry, admin-ui, and sample-resource refuse documented development values and unfilled placeholders. Before, only two broker and admin-ui values were checked, and admin-ui started with the session secret from its own template, which let anyone sign an admin session. Broker and visa-registry refuse the signing keys from the git history everywhere.
@@ -15,9 +19,7 @@ Identity-plane hardening for institute production. From `ga4gh-infra-v0.2.13` th
 - `ecdsa` 0.17.1 replaces the yanked 0.17.0. Its P-521 bug did not affect this workspace.
 - **Security, breaking with several IdPs: subjects are scoped to their IdP.** The same `sub` from a second IdP was the same researcher, with the same visas, and that IdP could name admins. `[[upstream_idps]]` gains `subject_prefix` and `trust_groups`; with more than one entry the broker starts only if at most one has no prefix. Nothing changes with a single IdP. See [docs/idp-integration.md](docs/idp-integration.md#several-idps) and ADR-008.
 - **Each visa is in the Passport once.** With a visa registry and ADS configured (the default stack) every visa was embedded twice.
-
 - **Ferrum v0.5.0** (`32515ba6`) in `VERSIONS.lock`. Companion pin only.
-
 - **Suite 2026.12 pins, updated 16 December 2026.** `VERSIONS.lock` names Ferrum v0.4.1 (`dfadea35`) and HelixTest v0.2.1 (`a40d150`). Companion pins only; nothing here builds against them.
 
 ## [ga4gh-infra-v0.2.16] - 2026-12-14
