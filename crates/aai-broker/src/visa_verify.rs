@@ -3,9 +3,12 @@
 //! RS256 checks for visa JWTs the broker itself fetched.
 //!
 //! The verifier uses only a configured JWKS. It does not read `jku` and it does
-//! not fetch a key set named by the visa.
+//! not fetch a key set named by the visa. A `jwks_url` is read again when a visa
+//! carries an unknown `kid`, so a key rotation at the issuer needs no restart.
 
 use std::fs;
+use std::sync::RwLock;
+use std::time::{Duration, Instant};
 
 use ga4gh_types::VisaJwtClaims;
 use jsonwebtoken::{decode, decode_header, Algorithm, DecodingKey, Validation};
@@ -16,9 +19,28 @@ use crate::error::BrokerError;
 
 const JWKS_BYTE_LIMIT: usize = 1024 * 1024;
 
-/// Visa-issuer public keys loaded at startup.
+/// Least time between two reads of `jwks_url`. Unknown key ids can come from a
+/// forged visa, so they must not trigger a request each time.
+const REFRESH_INTERVAL: Duration = Duration::from_secs(30);
+
+/// Startup waits this often for an issuer that does not accept connections yet,
+/// as in the all-in-one process, where the registry starts next to the broker.
+const STARTUP_ATTEMPTS: u32 = 10;
+#[cfg(not(test))]
+const STARTUP_RETRY_DELAY: Duration = Duration::from_secs(1);
+#[cfg(test)]
+const STARTUP_RETRY_DELAY: Duration = Duration::from_millis(5);
+
+/// Visa-issuer public keys.
 pub struct VisaVerifier {
-    keys: Vec<VisaKey>,
+    keys: RwLock<Vec<VisaKey>>,
+    remote: Option<RemoteJwks>,
+}
+
+struct RemoteJwks {
+    url: String,
+    http: Client,
+    last_read: RwLock<Instant>,
 }
 
 struct VisaKey {
@@ -57,21 +79,15 @@ impl VisaVerifier {
                 Self::from_jwks_bytes(&bytes)
             }
             (None, Some(url)) => {
-                let response =
-                    http.get(url).send().await.map_err(|err| {
-                        BrokerError::Config(format!("visa jwks fetch {url}: {err}"))
-                    })?;
-                let status = response.status();
-                if !status.is_success() {
-                    return Err(BrokerError::Config(format!(
-                        "visa jwks fetch {url}: HTTP {status}"
-                    )));
-                }
-                let bytes = response
-                    .bytes()
-                    .await
-                    .map_err(|err| BrokerError::Config(format!("visa jwks fetch {url}: {err}")))?;
-                Self::from_jwks_bytes(&bytes)
+                let keys = read_jwks_url_at_startup(http, url).await?;
+                Ok(Self {
+                    keys: RwLock::new(keys),
+                    remote: Some(RemoteJwks {
+                        url: url.to_string(),
+                        http: http.clone(),
+                        last_read: RwLock::new(Instant::now()),
+                    }),
+                })
             }
             _ => Err(BrokerError::Config(
                 "token_claims requires jwks_file or jwks_url".to_string(),
@@ -85,40 +101,44 @@ impl VisaVerifier {
     }
 
     fn from_jwks_bytes(bytes: &[u8]) -> Result<Self, BrokerError> {
-        if bytes.len() > JWKS_BYTE_LIMIT {
-            return Err(BrokerError::Config(
-                "visa jwks is larger than 1 MiB".to_string(),
-            ));
+        Ok(Self {
+            keys: RwLock::new(parse_jwks(bytes)?),
+            remote: None,
+        })
+    }
+
+    /// Read `jwks_url` again when one of `visas` names a key this verifier does not
+    /// hold. At most once per interval. A failed read keeps the current keys.
+    pub async fn refresh_for(&self, visas: &[String]) {
+        self.refresh_after(visas, REFRESH_INTERVAL).await;
+    }
+
+    async fn refresh_after(&self, visas: &[String], interval: Duration) {
+        let Some(remote) = &self.remote else {
+            return;
+        };
+        if !visas.iter().any(|jwt| self.misses_key_of(jwt)) {
+            return;
         }
-        let document: JwksDocument = serde_json::from_slice(bytes)
-            .map_err(|err| BrokerError::Config(format!("visa jwks: {err}")))?;
-        let mut keys = Vec::new();
-        for jwk in document.keys {
-            if jwk.kty != "RSA" {
-                continue;
+        {
+            let mut last_read = remote.last_read.write().expect("jwks clock lock");
+            if last_read.elapsed() < interval {
+                return;
             }
-            if jwk.alg.as_deref().is_some_and(|alg| alg != "RS256") {
-                continue;
-            }
-            if jwk.use_.as_deref().is_some_and(|use_| use_ != "sig") {
-                continue;
-            }
-            let (Some(modulus), Some(exponent)) = (jwk.n.as_deref(), jwk.e.as_deref()) else {
-                continue;
-            };
-            let decoding = DecodingKey::from_rsa_components(modulus, exponent)
-                .map_err(|err| BrokerError::Config(format!("visa jwks rsa key: {err}")))?;
-            keys.push(VisaKey {
-                kid: jwk.kid,
-                decoding,
-            });
+            *last_read = Instant::now();
         }
-        if keys.is_empty() {
-            return Err(BrokerError::Config(
-                "visa jwks has no RS256 keys".to_string(),
-            ));
+        match read_jwks_url(&remote.http, &remote.url).await {
+            Ok(keys) => *self.keys.write().expect("jwks lock") = keys,
+            Err(err) => tracing::warn!(error = %err, "visa jwks refresh failed"),
         }
-        Ok(Self { keys })
+    }
+
+    fn misses_key_of(&self, token: &str) -> bool {
+        let Some(kid) = decode_header(token).ok().and_then(|header| header.kid) else {
+            return false;
+        };
+        let keys = self.keys.read().expect("jwks lock");
+        !keys.iter().any(|key| key.kid.as_deref() == Some(&*kid))
     }
 
     /// Check one visa JWT. `jku` on the header is ignored.
@@ -133,13 +153,13 @@ impl VisaVerifier {
         }
         let mut validation = Validation::new(Algorithm::RS256);
         validation.validate_aud = false;
+        let keys = self.keys.read().expect("jwks lock");
         let candidates: Vec<&VisaKey> = if let Some(kid) = header.kid.as_deref() {
-            self.keys
-                .iter()
+            keys.iter()
                 .filter(|key| key.kid.as_deref() == Some(kid))
                 .collect()
         } else {
-            self.keys.iter().collect()
+            keys.iter().collect()
         };
         if candidates.is_empty() {
             return Err(BrokerError::Config(
@@ -167,6 +187,77 @@ impl VisaVerifier {
                 .unwrap_or_else(|| "no key".to_string())
         )))
     }
+}
+
+async fn read_jwks_url_at_startup(http: &Client, url: &str) -> Result<Vec<VisaKey>, BrokerError> {
+    let mut attempt = 1;
+    loop {
+        match http.get(url).send().await {
+            Err(err) if err.is_connect() && attempt < STARTUP_ATTEMPTS => {
+                tracing::info!(url, attempt, "visa issuer not reachable yet");
+                attempt += 1;
+                tokio::time::sleep(STARTUP_RETRY_DELAY).await;
+            }
+            response => return jwks_from_response(url, response).await,
+        }
+    }
+}
+
+async fn read_jwks_url(http: &Client, url: &str) -> Result<Vec<VisaKey>, BrokerError> {
+    jwks_from_response(url, http.get(url).send().await).await
+}
+
+async fn jwks_from_response(
+    url: &str,
+    response: reqwest::Result<reqwest::Response>,
+) -> Result<Vec<VisaKey>, BrokerError> {
+    let failed = |err: reqwest::Error| BrokerError::Config(format!("visa jwks fetch {url}: {err}"));
+    let response = response.map_err(failed)?;
+    let status = response.status();
+    if !status.is_success() {
+        return Err(BrokerError::Config(format!(
+            "visa jwks fetch {url}: HTTP {status}"
+        )));
+    }
+    parse_jwks(&response.bytes().await.map_err(failed)?)
+}
+
+/// Parse a JWKS document. Only RSA keys usable for RS256 are kept.
+fn parse_jwks(bytes: &[u8]) -> Result<Vec<VisaKey>, BrokerError> {
+    if bytes.len() > JWKS_BYTE_LIMIT {
+        return Err(BrokerError::Config(
+            "visa jwks is larger than 1 MiB".to_string(),
+        ));
+    }
+    let document: JwksDocument = serde_json::from_slice(bytes)
+        .map_err(|err| BrokerError::Config(format!("visa jwks: {err}")))?;
+    let mut keys = Vec::new();
+    for jwk in document.keys {
+        if jwk.kty != "RSA" {
+            continue;
+        }
+        if jwk.alg.as_deref().is_some_and(|alg| alg != "RS256") {
+            continue;
+        }
+        if jwk.use_.as_deref().is_some_and(|use_| use_ != "sig") {
+            continue;
+        }
+        let (Some(modulus), Some(exponent)) = (jwk.n.as_deref(), jwk.e.as_deref()) else {
+            continue;
+        };
+        let decoding = DecodingKey::from_rsa_components(modulus, exponent)
+            .map_err(|err| BrokerError::Config(format!("visa jwks rsa key: {err}")))?;
+        keys.push(VisaKey {
+            kid: jwk.kid,
+            decoding,
+        });
+    }
+    if keys.is_empty() {
+        return Err(BrokerError::Config(
+            "visa jwks has no RS256 keys".to_string(),
+        ));
+    }
+    Ok(keys)
 }
 
 #[cfg(test)]
@@ -553,5 +644,35 @@ mod tests {
         let claims = payload(&minted.jwt);
         assert!(claims.get("groups").is_none());
         assert_eq!(claims["entitlements"][0], "role@demo.invalid");
+    }
+
+    #[tokio::test]
+    async fn unknown_kid_reads_the_jwks_again_but_not_on_every_visa() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(other_issuer().jwks()))
+            .up_to_n_times(1)
+            .mount(&server)
+            .await;
+        let verifier = VisaVerifier::load(None, Some(&server.uri()), &Client::new())
+            .await
+            .expect("load");
+        // The issuer rotates from `other_issuer` to `visa_issuer`.
+        Mock::given(method("GET"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(visa_issuer().jwks()))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let sub = "researcher@example.org";
+        let exp = unix_now() + 600;
+        let visa = sign_visa(visa_issuer(), sub, "AffiliationAndRole", "a", exp);
+        let visas = [visa.clone()];
+
+        assert!(verifier.verify(&visa, sub).is_err());
+        verifier.refresh_for(&visas).await;
+        assert!(verifier.verify(&visa, sub).is_err(), "read again too early");
+        verifier.refresh_after(&visas, Duration::ZERO).await;
+        assert!(verifier.verify(&visa, sub).is_ok());
+        verifier.refresh_after(&visas, Duration::ZERO).await;
     }
 }

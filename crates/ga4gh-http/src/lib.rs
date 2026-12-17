@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Shared HTTP hardening: security headers, rate limits, and API-key hashing.
+//! Shared HTTP hardening: security headers, rate limits, API-key hashing, and
+//! the startup guard against published secrets.
 
 mod api_key;
 pub mod openapi;
+mod secrets;
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
@@ -18,6 +20,10 @@ use tokio::sync::Mutex;
 
 pub use api_key::{constant_time_eq, hash_api_key, lookup_hashes, verify_api_key};
 pub use openapi::{canonical_template, check_openapi, openapi_routes, Routed};
+pub use secrets::{
+    default_environment, is_development, reject_published_secrets, reject_published_signing_keys,
+    ALLOW_DEV_SECRETS_ENV,
+};
 
 /// Liveness probe used by every HTTP service (`GET /health`).
 pub async fn health() -> Json<serde_json::Value> {

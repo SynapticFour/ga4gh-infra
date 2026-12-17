@@ -36,6 +36,16 @@ impl AppState {
     pub async fn initialize(
         config: SampleResourceConfig,
     ) -> Result<Arc<Self>, SampleResourceError> {
+        if let Some(ads) = &config.ads {
+            ga4gh_http::reject_published_secrets(
+                &config.server.environment,
+                [(
+                    ads.api_key_env.as_str(),
+                    std::env::var(&ads.api_key_env).ok(),
+                )],
+            )
+            .map_err(SampleResourceError::Config)?;
+        }
         let trusted_brokers = config
             .clearinghouse
             .trusted_issuers

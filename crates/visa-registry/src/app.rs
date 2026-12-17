@@ -33,6 +33,9 @@ pub struct AppState {
 impl AppState {
     /// Build application state from configuration.
     pub async fn initialize(config: RegistryConfig) -> Result<Arc<Self>, RegistryError> {
+        config
+            .reject_published_secrets()
+            .map_err(RegistryError::Config)?;
         let database_url = config
             .database_url()
             .map_err(|err| RegistryError::Config(format!("missing database URL: {err}")))?;
@@ -44,6 +47,7 @@ impl AppState {
         .await?;
         let mut keys = SigningKeys::from_pem_file(&config.signing.private_key_pem)?;
         keys.merge_previous_pems(&config.signing.previous_key_pems)?;
+        ga4gh_http::reject_published_signing_keys(keys.jwks()).map_err(RegistryError::Config)?;
 
         if let Ok(bootstrap_key) = config.bootstrap_api_key() {
             store

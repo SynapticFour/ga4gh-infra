@@ -10,8 +10,8 @@
 
 These files are gitignored. Keys that once lived in this directory are **public**
 (git history, commit `e669a58`). **Never reuse them.** `scripts/check-burned-pems.sh`
-(run from `make prepare-secrets`) refuses a local PEM whose SHA-256 matches that
-historical object. Treat any clone older than the removal commit as having leaked
+(run from `make prepare-secrets`) refuses a local PEM that matches one of them, and
+broker and visa-registry do not start with them in any environment. Treat any clone older than the removal commit as having leaked
 those private keys. Mode **644** is required so Compose
 bind-mounts are readable by the non-root container user (uid 1000). Production
 keys stay off this path.

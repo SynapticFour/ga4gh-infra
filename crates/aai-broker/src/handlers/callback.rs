@@ -100,6 +100,9 @@ pub async fn callback(
     // ADS publishes through the visa registry, so with both configured the same
     // signed visa arrives twice.
     dedupe_visas(&mut visas);
+    if let Some(verifier) = &state.visa_verifier {
+        verifier.refresh_for(&visas).await;
+    }
     let embed_visas = state.config.passport.embed_visas;
     let minted = mint_passport_jwt(
         &state.keys,

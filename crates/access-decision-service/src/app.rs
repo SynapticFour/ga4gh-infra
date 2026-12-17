@@ -26,6 +26,9 @@ pub struct AppState {
 
 impl AppState {
     pub async fn initialize(config: AdsConfig) -> Result<Arc<Self>, AdsError> {
+        config
+            .reject_published_secrets()
+            .map_err(AdsError::Config)?;
         let database_url = config
             .database_url()
             .map_err(|err| AdsError::Config(format!("missing database URL: {err}")))?;

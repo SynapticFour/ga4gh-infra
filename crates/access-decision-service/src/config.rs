@@ -42,7 +42,7 @@ pub struct ServerConfig {
 }
 
 fn default_environment() -> String {
-    "dev".to_string()
+    ga4gh_http::default_environment()
 }
 
 /// Supported database backends.
@@ -199,6 +199,29 @@ impl AdsConfig {
             Some(cfg) => std::env::var(&cfg.api_key_env).map(Some),
             None => Ok(None),
         }
+    }
+
+    /// Refuse documented development secrets and placeholders outside development.
+    pub fn reject_published_secrets(&self) -> Result<(), String> {
+        let registry_key = self.visa_registry.as_ref().map(|cfg| &*cfg.api_key_env);
+        ga4gh_http::reject_published_secrets(
+            &self.server.environment,
+            [
+                (
+                    self.auth.bootstrap_api_key_env.as_str(),
+                    self.bootstrap_api_key().ok(),
+                ),
+                (
+                    self.auth.api_key_pepper_env.as_str(),
+                    std::env::var(&self.auth.api_key_pepper_env).ok(),
+                ),
+                (
+                    registry_key.unwrap_or("visa_registry.api_key_env"),
+                    registry_key.and_then(|name| std::env::var(name).ok()),
+                ),
+                ("database URL", self.database_url().ok()),
+            ],
+        )
     }
 
     /// JWKS cache TTL as a duration.

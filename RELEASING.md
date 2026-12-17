@@ -4,7 +4,7 @@ Stack/deploy tags are `ga4gh-infra-vX.Y.Z` (operator-facing). Crate `version` in
 
 ## Before tagging
 
-Run `make verify-release` on the commit you will tag. That is the fmt, clippy, test, and cargo-audit gate. GitHub product CI does not run on push to `main` or on pull requests. Dispatch [`.github/workflows/ci.yml`](.github/workflows/ci.yml) when you also want Docker e2e, coverage, or ARM. Triggers and rough minutes: [docs/CI.md](docs/CI.md).
+Run `make verify-release` on the commit you will tag. That is the fmt, clippy, test, and cargo-audit gate. On push to `main` and on pull requests GitHub runs fmt, clippy, and the workspace tests only. Dispatch [`.github/workflows/ci.yml`](.github/workflows/ci.yml) when you also want Docker e2e, coverage, or ARM. Triggers and rough minutes: [docs/CI.md](docs/CI.md).
 
 ## Release train (portfolio)
 
