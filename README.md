@@ -18,7 +18,7 @@ GA4GH is a set of shared interfaces for genomic and health data. A Passport is a
 - The broker is a relying party. Researchers sign in at the institute. `mock-idp` is only a test identity provider.
 - `make prove` runs the workspace tests. It does not need Docker.
 - `make up` starts the Compose stack. That is the supported path.
-- Crate versions in this workspace are 0.2.16, the same number as git tag `ga4gh-infra-v0.2.16`. That tag is on this default branch. Image labels in `docker/.env.example` use 0.2.16. Through `0.2.12` the crates stayed at 0.1.0 while the image tag moved. Registry: WEB-VERSION-002.
+- Crate versions in this workspace are 0.2.17, the same number as git tag `ga4gh-infra-v0.2.17`. That tag is on this default branch. Image labels in `docker/.env.example` use 0.2.17. Through `0.2.12` the crates stayed at 0.1.0 while the image tag moved. Registry: WEB-VERSION-002.
 
 ## Limits
 
