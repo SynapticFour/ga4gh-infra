@@ -65,6 +65,9 @@ impl AppState {
             .reject_insecure_bootstrap_secrets()
             .map_err(crate::error::BrokerError::Config)?;
         config
+            .validate_upstream_idps()
+            .map_err(crate::error::BrokerError::Config)?;
+        config
             .validate_token_claims()
             .map_err(crate::error::BrokerError::Config)?;
         let keys = SigningKeys::from_pem_file(&config.signing.private_key_pem)?;

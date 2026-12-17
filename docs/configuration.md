@@ -50,6 +50,10 @@ File: `broker.toml` — see [`config/broker.example.toml`](../config/broker.exam
 | `client_id` | string | OAuth client ID registered at the IdP |
 | `client_secret_env` | string | Env var for client secret |
 | `scopes` | string[] | OIDC scopes (must include `openid`) |
+| `subject_prefix` | string | Passport `sub` becomes `{subject_prefix}:{sub}`. Letters, digits, `.`, `_`, `-`. With several IdPs at most one may leave it unset, or the broker refuses to start |
+| `trust_groups` | bool | Whether this IdP may assign groups and feed ADS permission mappings. Default: `true` for the only IdP and for the one without a prefix, otherwise `false` |
+
+See [several IdPs](idp-integration.md#several-idps).
 
 #### `[upstream_idps.claim_mapping]`
 

@@ -33,6 +33,16 @@ sub = "sub"
 email = "email"
 affiliation = "eduperson_scoped_affiliation"
 
+# A second IdP needs its own namespace, or equal `sub` values would be one person.
+# [[upstream_idps]]
+# name = "partner-uni"
+# subject_prefix = "partner-uni"  # Passport sub: "partner-uni:{sub}"
+# trust_groups = false            # true lets partner-uni name admins and DAC operators
+# issuer = "https://idp.partner-uni.example.org"
+# client_id = "ga4gh-broker"
+# client_secret_env = "PARTNER_UNI_CLIENT_SECRET"
+# scopes = ["openid"]
+
 [[visa_sources]]
 name = "local-registry"
 url = "http://visa-registry:8081"

@@ -10,7 +10,7 @@ Only **OIDC** upstream IdPs are supported (`openidconnect` crate). Institutes wi
 
 ### No multi-tenant WAYF / IdP discovery UI
 
-Multiple upstream IdPs can be configured (`[[upstream_idps]]`, `/login/:idp_name`), but there is no built-in “where are you from?” UI or automatic IdP discovery. Operators must link users to the correct login entry point.
+Multiple upstream IdPs can be configured (`[[upstream_idps]]`, `/login/:idp_name`), but there is no built-in “where are you from?” UI or automatic IdP discovery. Operators must link users to the correct login entry point. Every IdP after the first needs a `subject_prefix` ([several IdPs](idp-integration.md#several-idps)). The broker does not link accounts: one person with two IdPs is two researchers.
 
 ## Data and persistence
 
