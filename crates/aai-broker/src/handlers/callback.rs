@@ -20,7 +20,7 @@ use crate::app::AppState;
 use crate::error::BrokerError;
 use crate::identity::ResearcherIdentity;
 use crate::passport::mint_passport_jwt;
-use crate::visas::collect_visas;
+use crate::visas::{collect_visas, dedupe_visas};
 
 /// Query parameters returned by the upstream IdP authorization callback.
 #[derive(Debug, Deserialize)]
@@ -97,6 +97,9 @@ pub async fn callback(
         let mut signed = ads.fetch_signed_visas(&identity.sub).await?;
         visas.append(&mut signed);
     }
+    // ADS publishes through the visa registry, so with both configured the same
+    // signed visa arrives twice.
+    dedupe_visas(&mut visas);
     let embed_visas = state.config.passport.embed_visas;
     let minted = mint_passport_jwt(
         &state.keys,

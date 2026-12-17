@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::Json;
+use ga4gh_clearinghouse::ClearinghouseError;
 use ga4gh_types::{IntrospectRequest, IntrospectResponse, PassportClaims};
 use tracing::instrument;
 
@@ -17,11 +18,20 @@ pub async fn introspect(
     auth: RequireServiceAuth,
     Json(body): Json<IntrospectRequest>,
 ) -> Result<Json<IntrospectResponse>, AdsError> {
-    let passport: PassportClaims = state
-        .jwks
-        .verify_and_decode(&body.token)
-        .await
-        .map_err(AdsError::from)?;
+    let passport: PassportClaims = match state.jwks.verify_unrevoked(&body.token).await {
+        Ok(passport) => passport,
+        Err(ClearinghouseError::RevokedPassport) => {
+            return Ok(Json(IntrospectResponse {
+                active: false,
+                sub: None,
+                grant_ids: vec![],
+                duo_codes: vec![],
+                exp: None,
+                reason: Some("passport has been revoked".to_string()),
+            }));
+        }
+        Err(err) => return Err(err.into()),
+    };
 
     if let Some(caller_sub) = &auth.sub {
         if caller_sub != &passport.sub {

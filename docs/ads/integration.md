@@ -42,6 +42,20 @@ Response when permitted:
 }
 ```
 
+How the resource is matched:
+
+- With `dataset_id`, the grant must be for exactly that dataset. If the dataset has an
+  `external_id`, `resource` must also contain it.
+- Without `dataset_id`, `resource` must be the dataset UUID, its `external_id`, or an id below
+  the `external_id` after a `:` or `/`. `ds1` covers `ds1/reads.bam`, not `ds10`. A leading
+  `drs:` is ignored on both sides.
+
+Send `dataset_id` whenever the resource service knows it.
+
+A revoked Passport (`POST /revoke-passports` at the broker) answers `active: false`. ADS caches
+the broker's list for `oidc.jwks_cache_ttl_seconds` (default 300). If the list cannot be read,
+the call fails and access is not granted.
+
 Combine with **ga4gh-clearinghouse** passport signature validation at the resource boundary.
 
 ## Visas
@@ -57,7 +71,7 @@ should prefer introspection for fresh decisions.
 
 ## DRS
 
-1. Register dataset with `external_id` = DRS object id prefix or bundle id.
+1. Register dataset with `external_id` = DRS bundle id, or an object id prefix that ends at a `:` or `/`.
 2. On `GET /objects/{id}/access`, validate Passport signature (clearinghouse).
 3. Call ADS introspect with DRS id as `resource`.
 4. Allow access when `active: true`.

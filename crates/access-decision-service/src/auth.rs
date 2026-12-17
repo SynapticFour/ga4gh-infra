@@ -7,7 +7,6 @@ use axum::extract::{FromRef, FromRequestParts};
 use axum::http::request::Parts;
 use axum::http::{header, HeaderMap};
 use ga4gh_clearinghouse::JwksCache;
-use ga4gh_types::PassportClaims;
 use serde::Deserialize;
 use std::sync::Arc;
 
@@ -68,19 +67,11 @@ impl AuthenticatedResearcher {
     }
 
     pub async fn from_token(jwks: &Arc<JwksCache>, token: &str) -> Result<Self, AdsError> {
-        if let Ok(claims) = jwks.verify_and_decode::<ResearcherTokenClaims>(token).await {
-            return Ok(Self {
-                sub: claims.sub,
-                display_name: claims.name,
-                email: claims.email,
-            });
-        }
-
-        let passport: PassportClaims = jwks.verify_and_decode(token).await?;
+        let claims: ResearcherTokenClaims = jwks.verify_unrevoked(token).await?;
         Ok(Self {
-            sub: passport.sub,
-            display_name: None,
-            email: None,
+            sub: claims.sub,
+            display_name: claims.name,
+            email: claims.email,
         })
     }
 }
