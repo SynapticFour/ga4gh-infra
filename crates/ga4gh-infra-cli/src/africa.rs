@@ -105,6 +105,8 @@ pub fn apply_africa_profile(config: &mut AllInOneConfig, profile: &AfricaProfile
                     "email".to_string(),
                 ],
                 claim_mapping,
+                subject_prefix: None,
+                trust_groups: None,
             });
         } else {
             config.broker.upstream_idps[0].issuer = issuer;

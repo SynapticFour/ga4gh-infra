@@ -215,7 +215,7 @@ email = "email"
 affiliation = "eduperson_scoped_affiliation"
 ```
 
-Adjust `claim_mapping` to match attributes your IdP releases (eduPerson, VO entitlements, etc.). The broker maps upstream claims to `ResearcherIdentity` before collecting visas. Passport `sub` is that mapped `sub` claim (`claim_mapping.sub = "sub"` in the Keycloak example). There is no separate broker subject.
+Adjust `claim_mapping` to match attributes your IdP releases (eduPerson, VO entitlements, etc.). The broker maps upstream claims to `ResearcherIdentity` before collecting visas. Passport `sub` is that mapped `sub` claim (`claim_mapping.sub = "sub"` in the Keycloak example). There is no separate broker subject. With a second IdP, its `sub` gets a `subject_prefix`; see [several IdPs](idp-integration.md#several-idps).
 
 An on-prem IdP signed by a private CA needs `tls.extra_ca_bundle` (ADR-003). The broker HTTP client uses bundled webpki roots. It does not read `SSL_CERT_FILE` or the operating-system store. Leave the field unset for a public IdP.
 

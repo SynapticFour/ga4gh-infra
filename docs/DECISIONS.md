@@ -42,6 +42,16 @@ Track important architectural and operational decisions for ga4gh-infra.
 
 ---
 
+### 2026-12-17 - ADR-008: Subjects are scoped to their IdP
+
+- **Status:** Accepted
+- **Context:** `[[upstream_idps]]` accepts several IdPs, but the Passport `sub` was the bare upstream `sub`. OIDC makes `sub` unique per issuer only. On a running stack, the same `sub` from a second IdP received the first user's visas, and an admin group from the second IdP made its user an admin.
+- **Decision:** Each IdP can set `subject_prefix`; the Passport `sub` is then `{prefix}:{sub}`. At most one IdP may leave it unset, otherwise startup is refused. The IdP without a prefix cannot sign in a subject that starts with another IdP's `{prefix}:`. `trust_groups` decides whether an IdP may assign groups and feed ADS permission mappings. It defaults to true for the only IdP and the one without a prefix.
+- **Consequences:** Deployments with one IdP keep their subjects. A deployment with several IdPs and no prefixes stops starting until it names them, and the prefixed users become new researchers. One person at two IdPs is two researchers.
+- **Alternatives considered:** Derive the namespace from `iss` for every deployment (rejected: changes every existing `sub`, and all stored visas and grants hang on it); prefix silently with the IdP name (rejected: changes identities without the operator deciding); warn only (rejected: the result is access to another person's data).
+
+---
+
 ### 2026-11-28 - ADR-007: UserInfo 401 means "token not known", never "no Visas"
 
 - **Status:** Accepted

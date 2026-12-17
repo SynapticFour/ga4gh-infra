@@ -67,6 +67,27 @@ Unset keeps webpki roots only. A path that is missing or has no `CERTIFICATE` bl
 
 Use the IdP’s OIDC OP plugin (not SAML ACS). Redirect URI and issuer come from that OP metadata. Map `memberOf` / `isMemberOf` onto `groups` via `claim_mapping`.
 
+## Several IdPs
+
+A `sub` is unique only within its IdP. Without separation, whoever controls a subject at a second IdP gets the visas and grants of the researcher with the same `sub` at the first, and the second IdP can name admins. So each further IdP needs a namespace (ADR-008):
+
+```toml
+[[upstream_idps]]
+name = "home"            # existing users keep their sub
+# ...
+
+[[upstream_idps]]
+name = "partner-uni"
+subject_prefix = "partner-uni"   # sub becomes "partner-uni:{sub}"
+# trust_groups = true            # only if partner-uni may name your admins and DAC operators
+# ...
+```
+
+- Leave `subject_prefix` unset for the IdP whose users already have visas and grants. Setting or changing it later gives its users a new identity: existing visas and grants stay with the old `sub`.
+- Without `trust_groups`, groups from a prefixed IdP are dropped and ADS permission mappings do not see its claims. Grants through the DAC still work.
+- Issue visas and grants for the Passport `sub`, with the prefix.
+- The upstream `id_token` from `/oauth/token` keeps the IdP's own `sub`. Use the Passport `sub` as the user id.
+
 ## Checklist
 
 - [ ] `/login/{idp_name}` redirects to the IdP

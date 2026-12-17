@@ -13,6 +13,7 @@ Identity-plane hardening for institute production. From `ga4gh-infra-v0.2.13` th
 - **Dev Compose ports listen on `127.0.0.1` only.** The stack has public secrets and a mock IdP that signs everyone in as admin.
 - **`checks.yml`** runs fmt, clippy, and the workspace tests on pull requests and `main`.
 - `ecdsa` 0.17.1 replaces the yanked 0.17.0. Its P-521 bug did not affect this workspace.
+- **Security, breaking with several IdPs: subjects are scoped to their IdP.** The same `sub` from a second IdP was the same researcher, with the same visas, and that IdP could name admins. `[[upstream_idps]]` gains `subject_prefix` and `trust_groups`; with more than one entry the broker starts only if at most one has no prefix. Nothing changes with a single IdP. See [docs/idp-integration.md](docs/idp-integration.md#several-idps) and ADR-008.
 - **Each visa is in the Passport once.** With a visa registry and ADS configured (the default stack) every visa was embedded twice.
 
 - **Ferrum v0.5.0** (`32515ba6`) in `VERSIONS.lock`. Companion pin only.

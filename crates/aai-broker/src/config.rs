@@ -2,7 +2,7 @@
 
 //! Broker configuration loaded from TOML and environment variables.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use serde::Deserialize;
@@ -151,6 +151,16 @@ pub struct UpstreamIdpConfig {
     /// Maps broker identity fields to upstream JWT / userinfo claim names.
     #[serde(default)]
     pub claim_mapping: HashMap<String, String>,
+    /// Namespace for this IdP's subjects: the Passport `sub` becomes
+    /// `{subject_prefix}:{sub}`. Two IdPs can issue the same `sub` to different
+    /// people, so with several IdPs at most one may leave this unset.
+    #[serde(default)]
+    pub subject_prefix: Option<String>,
+    /// Whether this IdP may assign groups (admin, DAC) and feed ADS permission
+    /// mappings. Unset means yes for the only IdP and for the one without a prefix,
+    /// no for the others.
+    #[serde(default)]
+    pub trust_groups: Option<bool>,
 }
 
 /// Visa registry or other visa source queried during passport assembly.
@@ -371,6 +381,65 @@ impl BrokerConfig {
         )
     }
 
+    /// Refuse IdP entries whose subjects could be mistaken for each other (ADR-008).
+    pub fn validate_upstream_idps(&self) -> Result<(), String> {
+        let mut names = HashSet::new();
+        let mut prefixes = HashSet::new();
+        let mut unprefixed = Vec::new();
+        for idp in &self.upstream_idps {
+            if !names.insert(&idp.name) {
+                return Err(format!(
+                    "upstream_idps has two entries named `{}`",
+                    idp.name
+                ));
+            }
+            let Some(prefix) = &idp.subject_prefix else {
+                unprefixed.push(idp.name.as_str());
+                continue;
+            };
+            let valid = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-');
+            if prefix.is_empty() || !prefix.chars().all(valid) {
+                return Err(format!(
+                    "upstream_idps `{}`: subject_prefix may hold only letters, digits, `.`, `_` and `-`",
+                    idp.name
+                ));
+            }
+            if !prefixes.insert(prefix) {
+                return Err(format!(
+                    "upstream_idps: subject_prefix `{prefix}` is used twice"
+                ));
+            }
+        }
+        if unprefixed.len() > 1 {
+            return Err(format!(
+                "upstream_idps {} have no subject_prefix: the same `sub` from two IdPs would be one researcher; keep it unset for the IdP whose users already have grants and set it for the others",
+                unprefixed.join(", ")
+            ));
+        }
+        Ok(())
+    }
+
+    /// Passport `sub` for a subject from `idp`. `None` when an IdP without a
+    /// prefix sends a subject that lies in another IdP's namespace.
+    pub fn scoped_subject(&self, idp: &UpstreamIdpConfig, sub: &str) -> Option<String> {
+        if let Some(prefix) = &idp.subject_prefix {
+            return Some(format!("{prefix}:{sub}"));
+        }
+        let foreign = self.upstream_idps.iter().any(|other| {
+            other.subject_prefix.as_deref().is_some_and(|prefix| {
+                sub.strip_prefix(prefix)
+                    .is_some_and(|rest| rest.starts_with(':'))
+            })
+        });
+        (!foreign).then(|| sub.to_string())
+    }
+
+    /// Whether groups and permission-mapping claims from `idp` count.
+    pub fn trusts_groups(&self, idp: &UpstreamIdpConfig) -> bool {
+        idp.trust_groups
+            .unwrap_or(idp.subject_prefix.is_none() || self.upstream_idps.len() == 1)
+    }
+
     /// Audience and visa-verifier rules from ADR-004. Runs even when the feature is off.
     pub fn validate_token_claims(&self) -> Result<(), String> {
         self.token_claims.validate()
@@ -514,5 +583,69 @@ mod tests {
             ..TokenClaimsConfig::default()
         };
         assert!(claims.validate().is_err());
+    }
+
+    fn with_idps(idps: &[(&str, Option<&str>, Option<bool>)]) -> BrokerConfig {
+        let mut config = crate::test_support::test_config();
+        config.upstream_idps = idps
+            .iter()
+            .map(|(name, prefix, trust)| UpstreamIdpConfig {
+                name: name.to_string(),
+                issuer: format!("https://{name}.example.org"),
+                client_id: "broker".to_string(),
+                client_secret_env: "UNUSED".to_string(),
+                scopes: vec!["openid".to_string()],
+                claim_mapping: HashMap::new(),
+                subject_prefix: prefix.map(str::to_string),
+                trust_groups: *trust,
+            })
+            .collect();
+        config
+    }
+
+    #[test]
+    fn several_idps_need_distinct_subject_namespaces() {
+        let ok = |idps: &[_]| with_idps(idps).validate_upstream_idps().is_ok();
+        assert!(ok(&[("home", None, None)]));
+        assert!(ok(&[("home", None, None), ("partner", Some("p"), None)]));
+        assert!(ok(&[("a", Some("a"), None), ("b", Some("b"), None)]));
+
+        assert!(!ok(&[("home", None, None), ("partner", None, None)]));
+        assert!(!ok(&[("a", Some("x"), None), ("b", Some("x"), None)]));
+        assert!(!ok(&[("same", None, None), ("same", Some("x"), None)]));
+        assert!(!ok(&[("a", Some(""), None)]));
+        assert!(!ok(&[("a", Some("x:y"), None)]));
+    }
+
+    #[test]
+    fn subjects_of_two_idps_never_meet() {
+        let config = with_idps(&[("home", None, None), ("partner", Some("p"), None)]);
+        let [home, partner] = &config.upstream_idps[..] else {
+            panic!("two idps");
+        };
+        assert_eq!(config.scoped_subject(home, "ada").as_deref(), Some("ada"));
+        assert_eq!(
+            config.scoped_subject(partner, "ada").as_deref(),
+            Some("p:ada")
+        );
+        assert_eq!(config.scoped_subject(home, "p:ada"), None);
+        assert_eq!(config.scoped_subject(home, "pa").as_deref(), Some("pa"));
+    }
+
+    #[test]
+    fn only_the_home_idp_assigns_groups_by_default() {
+        let config = with_idps(&[
+            ("home", None, None),
+            ("partner", Some("p"), None),
+            ("sister", Some("s"), Some(true)),
+        ]);
+        let trusted: Vec<bool> = config
+            .upstream_idps
+            .iter()
+            .map(|idp| config.trusts_groups(idp))
+            .collect();
+        assert_eq!(trusted, [true, false, true]);
+        let single = with_idps(&[("only", Some("o"), None)]);
+        assert!(single.trusts_groups(&single.upstream_idps[0]));
     }
 }

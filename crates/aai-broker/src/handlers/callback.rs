@@ -17,6 +17,7 @@ use tracing::instrument;
 use url::Url;
 
 use crate::app::AppState;
+use crate::config::{BrokerConfig, UpstreamIdpConfig};
 use crate::error::BrokerError;
 use crate::identity::ResearcherIdentity;
 use crate::passport::mint_passport_jwt;
@@ -85,8 +86,9 @@ pub async fn callback(
         )
         .await?;
 
-    let (identity, claims) =
+    let (mut identity, mut claims) =
         identity_from_token_response(&idp, &state.http_client, &token_response, nonce).await?;
+    scope_to_idp(&state.config, &idp.config, &mut identity, &mut claims)?;
 
     if let Some(ads) = &state.ads {
         ads.sync_researcher(&identity, &claims).await?;
@@ -390,6 +392,31 @@ async fn identity_from_token_response(
         .map(|identity| (identity, BTreeMap::from_iter(claim_map)))
 }
 
+/// Put the identity into its IdP's namespace (ADR-008): prefix the subject, and
+/// drop groups and mapping claims from an IdP that may not assign them.
+fn scope_to_idp(
+    config: &BrokerConfig,
+    idp: &UpstreamIdpConfig,
+    identity: &mut ResearcherIdentity,
+    claims: &mut BTreeMap<String, Value>,
+) -> Result<(), BrokerError> {
+    identity.sub = config.scoped_subject(idp, &identity.sub).ok_or_else(|| {
+        tracing::warn!(
+            reason = "subject_in_foreign_namespace",
+            idp = %idp.name,
+            "login callback rejected"
+        );
+        BrokerError::AuthenticationFailed
+    })?;
+    if config.trusts_groups(idp) {
+        claims.insert("sub".to_string(), Value::String(identity.sub.clone()));
+    } else {
+        identity.groups.clear();
+        claims.clear();
+    }
+    Ok(())
+}
+
 fn jwt_payload_value(token: &str) -> Option<Value> {
     use base64::engine::general_purpose::URL_SAFE_NO_PAD;
     use base64::Engine;
@@ -407,6 +434,49 @@ mod tests {
     fn extracts_session_cookie_value() {
         let raw = "foo=bar; ga4gh_broker_rp_session=signed-value; Path=/";
         assert_eq!(parse_session_cookie(raw), Some("signed-value"));
+    }
+
+    #[test]
+    fn partner_idp_gets_a_namespace_and_assigns_nothing() {
+        let mut config = crate::test_support::test_config();
+        let idp = |name: &str, prefix: Option<&str>| UpstreamIdpConfig {
+            name: name.to_string(),
+            issuer: String::new(),
+            client_id: String::new(),
+            client_secret_env: String::new(),
+            scopes: vec![],
+            claim_mapping: HashMap::new(),
+            subject_prefix: prefix.map(str::to_string),
+            trust_groups: None,
+        };
+        config.upstream_idps = vec![idp("home", None), idp("partner", Some("p"))];
+        let scoped = |index: usize| {
+            let mut identity = ResearcherIdentity {
+                sub: "ada".to_string(),
+                email: None,
+                display_name: None,
+                affiliation: None,
+                groups: vec!["admins".to_string()],
+            };
+            let mut claims = BTreeMap::from([
+                ("sub".to_string(), Value::from("ada")),
+                ("groups".to_string(), Value::from("admins")),
+            ]);
+            scope_to_idp(
+                &config,
+                &config.upstream_idps[index],
+                &mut identity,
+                &mut claims,
+            )
+            .expect("scope");
+            (identity.sub, identity.groups, claims)
+        };
+
+        let (sub, groups, claims) = scoped(0);
+        assert_eq!((sub.as_str(), groups.len(), claims.len()), ("ada", 1, 2));
+        let (sub, groups, claims) = scoped(1);
+        assert_eq!(sub, "p:ada");
+        assert!(groups.is_empty() && claims.is_empty());
     }
 
     #[test]
