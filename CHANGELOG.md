@@ -4,6 +4,10 @@ Identity-plane hardening for institute production. From `ga4gh-infra-v0.2.13` th
 
 ## [Unreleased]
 
+- **Security: ADS introspection could open datasets that were never granted.** Without `dataset_id` in the request, a grant for a dataset without `external_id` answered `active: true` for every resource, and a grant with one matched as a substring (`ds1` also opened `ds10`). `sample-resource` asks that way. Now `resource` must be the dataset UUID, its `external_id`, or an id below it after `:` or `/`. Requests that send `dataset_id` behave as before. Upgrade ADS if any resource service calls `/introspect` without `dataset_id`. See [docs/ads/integration.md](docs/ads/integration.md#passports).
+- **Security: ADS and admin-ui honour revoked Passports.** Both checked signature and expiry only. ADS `/introspect` now answers `active: false`, Bearer routes answer 401, and admin-ui refuses the sign-in. `JwksCache::verify_unrevoked` is new in `ga4gh-clearinghouse`.
+- **Each visa is in the Passport once.** With a visa registry and ADS configured (the default stack) every visa was embedded twice.
+
 - **Ferrum v0.5.0** (`32515ba6`) in `VERSIONS.lock`. Companion pin only.
 
 - **Suite 2026.12 pins, updated 16 December 2026.** `VERSIONS.lock` names Ferrum v0.4.1 (`dfadea35`) and HelixTest v0.2.1 (`a40d150`). Companion pins only; nothing here builds against them.

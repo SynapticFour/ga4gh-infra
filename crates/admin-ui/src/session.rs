@@ -33,7 +33,7 @@ impl UserSession {
         jwks: &JwksCache,
     ) -> Result<Self, StatusCode> {
         let claims: serde_json::Value = jwks
-            .verify_and_decode(token)
+            .verify_unrevoked(token)
             .await
             .map_err(|_| StatusCode::UNAUTHORIZED)?;
 

@@ -133,9 +133,24 @@ pub async fn collect_visas(
     Ok(visas)
 }
 
+/// Keep the first copy of each visa. Only byte-identical JWTs count as the same:
+/// `jti` and `iss` are unverified here, and matching on them would let one source
+/// push out another source's visa.
+pub fn dedupe_visas(visas: &mut Vec<String>) {
+    let mut seen = std::collections::HashSet::new();
+    visas.retain(|jwt| seen.insert(jwt.clone()));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dedupe_keeps_order_and_distinct_visas() {
+        let mut visas: Vec<String> = ["a", "b", "a", "c", "b"].map(String::from).to_vec();
+        dedupe_visas(&mut visas);
+        assert_eq!(visas, ["a", "b", "c"]);
+    }
     use wiremock::matchers::{header, method, path, query_param};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 

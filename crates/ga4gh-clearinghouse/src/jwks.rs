@@ -14,7 +14,7 @@ use tracing::instrument;
 
 use crate::config::TrustedBroker;
 use crate::error::ClearinghouseError;
-use crate::token::{decode_jwt_header, peek_meta};
+use crate::token::{decode_jwt_header, peek_claims, peek_meta};
 
 /// Cached JWKS keys keyed by `kid`.
 #[derive(Clone)]
@@ -102,6 +102,33 @@ impl JwksCache {
         decode::<T>(token, key.as_ref(), &validation)
             .map(|data| data.claims)
             .map_err(map_decode_error)
+    }
+
+    /// Verify a Passport-bearing JWT and also reject it when its issuer lists the
+    /// `jti` as revoked. Services that act on a Passport use this instead of
+    /// [`Self::verify_and_decode`], which checks signature, issuer and expiry only.
+    ///
+    /// Fails closed when a configured revocation list cannot be read. A token
+    /// without `jti` cannot be on the list and passes.
+    pub async fn verify_unrevoked<T>(&self, token: &str) -> Result<T, ClearinghouseError>
+    where
+        T: serde::de::DeserializeOwned,
+    {
+        #[derive(Deserialize)]
+        struct RevocationClaims {
+            iss: String,
+            #[serde(default)]
+            jti: Option<String>,
+        }
+
+        let claims: T = self.verify_and_decode(token).await?;
+        let meta: RevocationClaims = peek_claims(token)?;
+        if let Some(jti) = meta.jti {
+            if self.is_passport_revoked(&meta.iss, &jti).await? {
+                return Err(ClearinghouseError::RevokedPassport);
+            }
+        }
+        Ok(claims)
     }
 
     /// Return whether a visa `jti` is listed as revoked by the issuer.
