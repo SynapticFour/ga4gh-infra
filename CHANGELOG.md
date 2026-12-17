@@ -6,6 +6,13 @@ Identity-plane hardening for institute production. From `ga4gh-infra-v0.2.13` th
 
 - **Security: ADS introspection could open datasets that were never granted.** Without `dataset_id` in the request, a grant for a dataset without `external_id` answered `active: true` for every resource, and a grant with one matched as a substring (`ds1` also opened `ds10`). `sample-resource` asks that way. Now `resource` must be the dataset UUID, its `external_id`, or an id below it after `:` or `/`. Requests that send `dataset_id` behave as before. Upgrade ADS if any resource service calls `/introspect` without `dataset_id`. See [docs/ads/integration.md](docs/ads/integration.md#passports).
 - **Security: ADS and admin-ui honour revoked Passports.** Both checked signature and expiry only. ADS `/introspect` now answers `active: false`, Bearer routes answer 401, and admin-ui refuses the sign-in. `JwksCache::verify_unrevoked` is new in `ga4gh-clearinghouse`.
+- **Security: no service starts with published secrets.** Outside development, broker, visa-registry, ADS, service-registry, admin-ui, and sample-resource refuse documented development values and unfilled placeholders. Before, only two broker and admin-ui values were checked, and admin-ui started with the session secret from its own template, which let anyone sign an admin session. Broker and visa-registry refuse the signing keys from the git history everywhere.
+- **Changing a bootstrap API key now rotates it** (visa-registry, ADS). The new value was ignored and the old key stayed valid. **Check before upgrading** that the configured value is the one your clients use. See [docs/key-rotation.md](docs/key-rotation.md#api-keys).
+- **Breaking: a config without `environment` counts as `prod`**, not `dev`. `GA4GH_ALLOW_DEV_SECRETS` needs `1`, `true`, or `yes`; any value, even `0`, used to enable it.
+- **Example configs verify visas before embedding** (`verify_embedded_visas = true` with the registry JWKS). The built-in default stays off. The broker waits for a JWKS that is not up yet, reads it again when a visa names an unknown key, and logs dropped visas.
+- **Dev Compose ports listen on `127.0.0.1` only.** The stack has public secrets and a mock IdP that signs everyone in as admin.
+- **`checks.yml`** runs fmt, clippy, and the workspace tests on pull requests and `main`.
+- `ecdsa` 0.17.1 replaces the yanked 0.17.0. Its P-521 bug did not affect this workspace.
 - **Each visa is in the Passport once.** With a visa registry and ADS configured (the default stack) every visa was embedded twice.
 
 - **Ferrum v0.5.0** (`32515ba6`) in `VERSIONS.lock`. Companion pin only.

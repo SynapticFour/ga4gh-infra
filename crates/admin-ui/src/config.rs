@@ -75,7 +75,7 @@ fn default_admin_claim_value() -> String {
 }
 
 fn default_environment() -> String {
-    "development".to_string()
+    ga4gh_http::default_environment()
 }
 
 fn default_agreement_registry_base_url() -> String {
@@ -94,29 +94,23 @@ impl AdminUiConfig {
         if self.session_secret.len() < 32 {
             anyhow::bail!("session_secret must be at least 32 characters");
         }
-        if !self.is_development() && std::env::var("GA4GH_ALLOW_DEV_SECRETS").is_err() {
-            const BLOCKED: &[&str] = &[
-                "dev-admin-ui-session-secret-min-32-chars",
-                "dev-ads-api-key",
-                "dev-service-registry-key",
-            ];
-            if BLOCKED
-                .iter()
-                .any(|blocked| self.session_secret == *blocked)
-                || BLOCKED
-                    .iter()
-                    .any(|blocked| self.ads_dac_api_key == *blocked)
-            {
-                anyhow::bail!(
-                    "admin-ui is using a documented development secret; set unique session_secret and ads_dac_api_key"
-                );
-            }
-        }
+        ga4gh_http::reject_published_secrets(
+            &self.environment,
+            [
+                ("session_secret", Some(self.session_secret.clone())),
+                ("ads_dac_api_key", Some(self.ads_dac_api_key.clone())),
+                (
+                    "service_registry_registration_key",
+                    self.service_registry_registration_key.clone(),
+                ),
+            ],
+        )
+        .map_err(anyhow::Error::msg)?;
         Ok(())
     }
 
     pub fn is_development(&self) -> bool {
-        matches!(self.environment.as_str(), "development" | "dev" | "local")
+        ga4gh_http::is_development(&self.environment)
     }
 
     pub fn secure_cookies(&self) -> bool {

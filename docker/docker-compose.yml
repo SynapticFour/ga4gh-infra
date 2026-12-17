@@ -42,7 +42,7 @@ services:
       MOCK_IDP_GROUPS: ga4gh-infra-admins
       RUST_LOG: info
     ports:
-      - "9000:9000"
+      - "127.0.0.1:9000:9000"
     volumes:
       - ./secrets:/secrets:ro
     healthcheck:
@@ -62,7 +62,7 @@ services:
       REGISTRY_BOOTSTRAP_API_KEY: dev-visa-api-key
       RUST_LOG: info
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
     volumes:
       - ./config/visa-registry.toml:/config/visa-registry.toml:ro
       - ./secrets:/secrets:ro
@@ -84,7 +84,7 @@ services:
     environment:
       RUST_LOG: info
     ports:
-      - "8082:8082"
+      - "127.0.0.1:8082:8082"
     volumes:
       - ./config/duo-service.toml:/config/duo-service.toml:ro
     healthcheck:
@@ -104,7 +104,7 @@ services:
       SERVICE_REGISTRY_REGISTRATION_KEY: dev-service-registry-key
       RUST_LOG: info
     ports:
-      - "8083:8083"
+      - "127.0.0.1:8083:8083"
     volumes:
       - ./config/service-registry.toml:/config/service-registry.toml:ro
     depends_on:
@@ -128,7 +128,7 @@ services:
       REGISTRY_BOOTSTRAP_API_KEY: dev-visa-api-key
       RUST_LOG: info
     ports:
-      - "8090:8090"
+      - "127.0.0.1:8090:8090"
     volumes:
       - ./config/access-decision-service.toml:/config/access-decision-service.toml:ro
     depends_on:
@@ -155,7 +155,7 @@ services:
       REGISTRY_BOOTSTRAP_API_KEY: dev-visa-api-key
       RUST_LOG: info
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     volumes:
       - ./config/broker.toml:/config/broker.toml:ro
       - ./secrets:/secrets:ro
@@ -182,7 +182,7 @@ services:
       ADS_DAC_API_KEY: dev-ads-api-key
       RUST_LOG: info
     ports:
-      - "8084:8084"
+      - "127.0.0.1:8084:8084"
     volumes:
       - ./config/sample-resource.toml:/config/sample-resource.toml:ro
     depends_on:
@@ -208,7 +208,7 @@ services:
     environment:
       RUST_LOG: info
     ports:
-      - "8086:8086"
+      - "127.0.0.1:8086:8086"
     volumes:
       - ./config/agreement-registry.toml:/config/agreement-registry.toml:ro
     healthcheck:
@@ -225,7 +225,7 @@ services:
     environment:
       RUST_LOG: info
     ports:
-      - "8095:8095"
+      - "127.0.0.1:8095:8095"
     volumes:
       - ./config/admin-ui.toml:/config/admin-ui.toml:ro
     depends_on:

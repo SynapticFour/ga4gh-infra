@@ -46,9 +46,9 @@ This codebase has **not** undergone an independent third-party security audit. D
 
 ## GA4GH behaviour
 
-### Visa JWTs are embedded without a signature check
+### Visa signature check at the broker is opt-in
 
-The broker copies visa JWTs from a visa source into `ga4gh_passport_v1` without verifying their signatures. It does not read the visa `jku` header. ADR-004 adds `token_claims.verify_embedded_visas` so the same visa verifier can drop a visa before embedding. That option defaults to off, and the example configs leave it off. A resource server that trusts an embedded visa has to verify it, or the operator turns the option on and configures the visa issuer JWKS.
+With `token_claims.verify_embedded_visas = true` the broker drops visas that the configured JWKS did not sign. The example configs turn it on. The built-in default is off, because the broker then needs that JWKS: a config without the setting embeds visas unchecked. The check supports one JWKS, so visas from a second issuer are dropped. The visa `jku` header is never read. Resource servers have to verify visas in either case; one that does not trust a visa rejects the whole Passport, so an unchecked bad visa also blocks the good ones.
 
 ### Embedded Visas make `Authorization` large
 

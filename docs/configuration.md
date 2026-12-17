@@ -19,7 +19,7 @@ File: `broker.toml` — see [`config/broker.example.toml`](../config/broker.exam
 | `host` | string | Bind address (e.g. `0.0.0.0`) |
 | `port` | u16 | Listen port (default stack: `8080`) |
 | `external_url` | string | Public base URL, no trailing slash; used as Passport JWT `iss` |
-| `environment` | string | `prod`, `test`, `dev`, `staging`, or `development` — controls trace logging policy and whether documented bootstrap secrets are accepted |
+| `environment` | string | `prod`, `test`, `dev`, `staging`, or `development` — controls trace logging policy and whether documented development secrets are accepted. Default `prod`: without this field the strict rules apply |
 | `allowed_return_url_origins` | string[] | Origins (scheme + host + port) permitted as OAuth `return_url`. Empty rejects all `return_url` values outside development |
 | `login_rate_limit_per_minute` | u32 | Max `/login` and `/callback` attempts per client IP per minute (`0` disables; default `20`) |
 | `admin_api_key_env` | string | Env var for `POST /revoke-passports` (`X-API-Key`; default `BROKER_ADMIN_API_KEY`) |
@@ -97,8 +97,8 @@ Default off. Off leaves passport bytes as they are today: `groups` comes from th
 | `visa_type` | string | `ga4gh_visa_v1.type` to copy. Default `AffiliationAndRole` |
 | `audiences` | string[] | At most one. Empty omits `aud`. Written only when `enabled` is true. More than one refuses startup even when `enabled` is false |
 | `jwks_file` | path | Visa-issuer JWKS. Required when `enabled` or `verify_embedded_visas` is true, unless `jwks_url` is set |
-| `jwks_url` | URL | Same JWKS fetched at startup. A down URL fails startup. Not fetched when both switches are off |
-| `verify_embedded_visas` | bool | Default `false`. When `true`, visas that fail the same check are dropped before embedding. Example configs leave this off |
+| `jwks_url` | URL | Same JWKS fetched at startup. An issuer that refuses connections is retried for about 10 seconds, then startup fails. Read again, at most every 30 seconds, when a visa names an unknown `kid`. Not fetched when both switches are off |
+| `verify_embedded_visas` | bool | Default `false`. When `true`, visas that fail the same check are dropped before embedding and logged. Example configs turn this on with the registry JWKS. Only one JWKS is supported: leave it off if a second visa source signs with its own key |
 
 One audience is shared by every resource server that accepts it. A token valid for one of them is valid for the others. The check is RS256 against that JWKS. The visa `jku` header is ignored. A visa whose `sub` is not the passport subject contributes nothing. Upstream ID token groups are not copied into the flat claim while `enabled` is true.
 

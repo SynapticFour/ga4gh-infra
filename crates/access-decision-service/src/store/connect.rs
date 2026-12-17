@@ -83,59 +83,73 @@ impl AdsStore {
         })
     }
 
+    /// Make `raw_key` the active key named `name`.
+    ///
+    /// An already active key changes nothing. A different one replaces the keys of
+    /// that name, so changing the environment variable and restarting rotates the
+    /// key. Keys stored under other names stay valid. Setting a replaced key again
+    /// re-activates it, so a rollback works.
     pub async fn ensure_bootstrap_api_key(
         &self,
         raw_key: &str,
         name: &str,
     ) -> Result<(), AdsError> {
-        if self.count_active_api_keys().await? > 0 {
-            return Ok(());
-        }
-        self.insert_api_key(name, raw_key).await
-    }
-
-    async fn count_active_api_keys(&self) -> Result<i64, AdsError> {
-        match &self.pool {
-            #[cfg(feature = "postgres")]
-            DbPool::Postgres(pool) => {
-                let row =
-                    sqlx::query("SELECT COUNT(*) AS count FROM api_keys WHERE revoked_at IS NULL")
-                        .fetch_one(pool)
-                        .await
-                        .map_err(map_db_err)?;
-                Ok(row.get::<i64, _>("count"))
-            }
-            #[cfg(feature = "sqlite")]
-            DbPool::Sqlite(pool) => {
-                let row =
-                    sqlx::query("SELECT COUNT(*) AS count FROM api_keys WHERE revoked_at IS NULL")
-                        .fetch_one(pool)
-                        .await
-                        .map_err(map_db_err)?;
-                Ok(row.get::<i64, _>("count"))
-            }
-            #[allow(unreachable_patterns)]
-            _ => Err(AdsError::Config("no database driver enabled".to_string())),
-        }
-    }
-
-    async fn insert_api_key(&self, name: &str, raw_key: &str) -> Result<(), AdsError> {
+        let hashes = ga4gh_http::lookup_hashes(raw_key, &self.api_key_pepper);
+        let current = ga4gh_http::hash_api_key(raw_key, &self.api_key_pepper);
         let id = Uuid::new_v4().to_string();
-        let key_hash = ga4gh_http::hash_api_key(raw_key, &self.api_key_pepper);
         let now = unix_now();
-        with_pool!(self, pool, {
-            sqlx::query(
-                "INSERT INTO api_keys (id, name, key_hash, created_at) VALUES ($1, $2, $3, $4)",
+        let replaced = with_pool!(self, pool, {
+            let mut tx = pool.begin().await.map_err(map_db_err)?;
+            let mut active = false;
+            for hash in &hashes {
+                active |= sqlx::query(
+                    "SELECT 1 FROM api_keys WHERE key_hash = $1 AND revoked_at IS NULL",
+                )
+                .bind(hash)
+                .fetch_optional(&mut *tx)
+                .await
+                .map_err(map_db_err)?
+                .is_some();
+            }
+            if !active {
+                sqlx::query(
+                    "INSERT INTO api_keys (id, name, key_hash, created_at)
+                     VALUES ($1, $2, $3, $4)
+                     ON CONFLICT (key_hash) DO UPDATE SET revoked_at = NULL, name = excluded.name",
+                )
+                .bind(&id)
+                .bind(name)
+                .bind(&current)
+                .bind(now)
+                .execute(&mut *tx)
+                .await
+                .map_err(map_db_err)?;
+            }
+            let replaced = sqlx::query(
+                "UPDATE api_keys SET revoked_at = $1
+                 WHERE name = $2 AND revoked_at IS NULL AND key_hash <> $3 AND key_hash <> $4",
             )
-            .bind(&id)
-            .bind(name)
-            .bind(&key_hash)
             .bind(now)
-            .execute(pool)
+            .bind(name)
+            .bind(&hashes[0])
+            .bind(&hashes[hashes.len() - 1])
+            .execute(&mut *tx)
             .await
-            .map(|_| ())
-            .map_err(map_db_err)
-        })
+            .map_err(map_db_err)?
+            .rows_affected();
+            tx.commit().await.map_err(map_db_err)?;
+            Ok::<u64, AdsError>(replaced)
+        })?;
+        if replaced > 0 {
+            tracing::info!(
+                audit = true,
+                event = "api_key.rotated",
+                name,
+                replaced,
+                "bootstrap API key replaced"
+            );
+        }
+        Ok(())
     }
 
     pub async fn verify_api_key(&self, raw_key: &str) -> Result<Option<String>, AdsError> {

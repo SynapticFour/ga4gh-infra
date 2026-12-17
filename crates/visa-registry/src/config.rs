@@ -34,7 +34,7 @@ pub struct ServerConfig {
 }
 
 fn default_environment() -> String {
-    "dev".to_string()
+    ga4gh_http::default_environment()
 }
 
 /// RS256 signing key configuration for visa JWT issuance.
@@ -135,6 +135,24 @@ impl RegistryConfig {
         std::env::var(&self.auth.api_key_pepper_env).unwrap_or_default()
     }
 
+    /// Refuse documented development secrets and placeholders outside development.
+    pub fn reject_published_secrets(&self) -> Result<(), String> {
+        ga4gh_http::reject_published_secrets(
+            &self.server.environment,
+            [
+                (
+                    self.auth.bootstrap_api_key_env.as_str(),
+                    self.bootstrap_api_key().ok(),
+                ),
+                (
+                    self.auth.api_key_pepper_env.as_str(),
+                    std::env::var(&self.auth.api_key_pepper_env).ok(),
+                ),
+                ("database URL", self.database_url().ok()),
+            ],
+        )
+    }
+
     /// Public issuer URL for visa JWTs (same as `server.external_url`).
     pub fn issuer_url(&self) -> &str {
         self.server.external_url.trim_end_matches('/')
@@ -147,10 +165,7 @@ impl RegistryConfig {
 
     /// Returns `true` when the deployment is explicitly marked as development.
     pub fn is_development(&self) -> bool {
-        matches!(
-            self.server.environment.as_str(),
-            "development" | "dev" | "local"
-        )
+        ga4gh_http::is_development(&self.server.environment)
     }
 
     /// Whether migrations should run automatically on startup.

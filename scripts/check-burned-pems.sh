@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
-# Refuse local docker/secrets PEMs that match keys committed in e669a58
-# (removed from HEAD in 591739b; still public in git history).
+# Refuse local docker/secrets PEMs that match the keys committed in e669a58
+# (removed from HEAD in 591739b; still public in git history). The hashes are
+# listed here, so the check also works in a shallow clone or a source archive.
+# Broker and visa-registry refuse the same keys by modulus, however re-encoded.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-BURNED_COMMIT="${GA4GH_BURNED_PEM_COMMIT:-e669a589aef45c89a59b07bc53e162e671018c78}"
+BURNED="
+7d8e1354fcdecabb62f93cefb8a3dc60215513e799ba5df3a8b76c6b4cfba560
+e548706c4744fcc3dc7932be1ded7dcae24cfd59b6114a779be1ecf1b51b23e9
+2efa9ea8c1af9babd8402b96a1f54f5a1ec884459aad2d0a97374925a86785f4
+"
 
 sha256() {
   if command -v shasum >/dev/null 2>&1; then
@@ -15,19 +21,12 @@ sha256() {
 }
 
 failed=0
-for name in broker_rs256.pem registry_rs256.pem mock_idp_rs256.pem; do
-  path="$ROOT/docker/secrets/$name"
+for path in "$ROOT"/docker/secrets/*.pem; do
   [[ -f "$path" ]] || continue
-  local_hash="$(sha256 <"$path")"
-  if ! hist_hash="$(git -C "$ROOT" show "$BURNED_COMMIT:docker/secrets/$name" 2>/dev/null | sha256)"; then
-    continue
-  fi
-  if [[ -n "$hist_hash" && "$local_hash" == "$hist_hash" ]]; then
-    echo "check-burned-pems: $name matches a historical git object (burned). Generate a new key with make prepare-secrets after deleting $path." >&2
+  if [[ "$BURNED" == *"$(sha256 <"$path")"* ]]; then
+    echo "check-burned-pems: $(basename "$path") is a key from the public git history (burned). Delete $path and run make prepare-secrets." >&2
     failed=1
   fi
 done
 
-if [[ "$failed" -ne 0 ]]; then
-  exit 1
-fi
+exit "$failed"

@@ -170,17 +170,78 @@ impl VisaStore {
         })
     }
 
-    /// Register a bootstrap API key when the database has no active keys.
+    /// Make `raw_key` the active key named `name`.
+    ///
+    /// An already active key changes nothing. A different one replaces the keys of
+    /// that name, so changing the environment variable and restarting rotates the
+    /// key. Keys stored under other names stay valid. Setting a replaced key again
+    /// re-activates it, so a rollback works.
     pub async fn ensure_bootstrap_api_key(
         &self,
         raw_key: &str,
         name: &str,
     ) -> Result<(), RegistryError> {
-        let active_count = self.count_active_api_keys().await?;
-        if active_count > 0 {
-            return Ok(());
+        let hashes = ga4gh_http::lookup_hashes(raw_key, &self.api_key_pepper);
+        let current = ga4gh_http::hash_api_key(raw_key, &self.api_key_pepper);
+        let id = Uuid::new_v4().to_string();
+        let now = unix_now();
+        let replaced = with_pool!(self, pool, {
+            let mut tx = pool
+                .begin()
+                .await
+                .map_err(|err| RegistryError::Database(err.to_string()))?;
+            let mut active = false;
+            for hash in &hashes {
+                active |= sqlx::query(
+                    "SELECT 1 FROM api_keys WHERE key_hash = $1 AND revoked_at IS NULL",
+                )
+                .bind(hash)
+                .fetch_optional(&mut *tx)
+                .await
+                .map_err(|err| RegistryError::Database(err.to_string()))?
+                .is_some();
+            }
+            if !active {
+                sqlx::query(
+                    "INSERT INTO api_keys (id, name, key_hash, created_at)
+                     VALUES ($1, $2, $3, $4)
+                     ON CONFLICT (key_hash) DO UPDATE SET revoked_at = NULL, name = excluded.name",
+                )
+                .bind(&id)
+                .bind(name)
+                .bind(&current)
+                .bind(now)
+                .execute(&mut *tx)
+                .await
+                .map_err(|err| RegistryError::Database(err.to_string()))?;
+            }
+            let replaced = sqlx::query(
+                "UPDATE api_keys SET revoked_at = $1
+                 WHERE name = $2 AND revoked_at IS NULL AND key_hash <> $3 AND key_hash <> $4",
+            )
+            .bind(now)
+            .bind(name)
+            .bind(&hashes[0])
+            .bind(&hashes[hashes.len() - 1])
+            .execute(&mut *tx)
+            .await
+            .map_err(|err| RegistryError::Database(err.to_string()))?
+            .rows_affected();
+            tx.commit()
+                .await
+                .map_err(|err| RegistryError::Database(err.to_string()))?;
+            Ok::<u64, RegistryError>(replaced)
+        })?;
+        if replaced > 0 {
+            tracing::info!(
+                audit = true,
+                event = "api_key.rotated",
+                name,
+                replaced,
+                "bootstrap API key replaced"
+            );
         }
-        self.insert_api_key(name, raw_key).await
+        Ok(())
     }
 
     /// Insert a new hashed API key.
@@ -375,15 +436,6 @@ impl VisaStore {
 
         Ok(assertions)
     }
-
-    async fn count_active_api_keys(&self) -> Result<i64, RegistryError> {
-        with_pool!(self, pool, {
-            sqlx::query_scalar("SELECT COUNT(*) FROM api_keys WHERE revoked_at IS NULL")
-                .fetch_one(pool)
-                .await
-                .map_err(|err| RegistryError::Database(err.to_string()))
-        })
-    }
 }
 
 #[derive(Debug)]
@@ -559,10 +611,29 @@ mod tests {
             .await
             .expect("bootstrap first");
         store
-            .ensure_bootstrap_api_key("ignored-key", "bootstrap")
+            .insert_api_key("partner", "partner-key")
             .await
-            .expect("bootstrap second");
-        store.verify_api_key(&raw_key).await.expect("valid key");
+            .expect("second name");
+
+        for _ in 0..2 {
+            store
+                .ensure_bootstrap_api_key("rotated-key", "bootstrap")
+                .await
+                .expect("rotate");
+            store.verify_api_key("rotated-key").await.expect("new key");
+            assert!(store.verify_api_key(&raw_key).await.is_err());
+            store
+                .verify_api_key("partner-key")
+                .await
+                .expect("other name");
+        }
+
+        store
+            .ensure_bootstrap_api_key(&raw_key, "bootstrap")
+            .await
+            .expect("roll back");
+        store.verify_api_key(&raw_key).await.expect("restored key");
+        assert!(store.verify_api_key("rotated-key").await.is_err());
         assert!(store.verify_api_key("wrong-key").await.is_err());
     }
 
@@ -572,7 +643,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn sqlite_bootstrap_api_key_is_registered_once() {
+    async fn sqlite_bootstrap_api_key_rotates() {
         exercise_bootstrap_key(&sqlite_store().await).await;
     }
 

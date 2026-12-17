@@ -70,6 +70,8 @@ impl AppState {
         let keys = SigningKeys::from_pem_file(&config.signing.private_key_pem)?;
         let mut keys = keys;
         keys.merge_previous_pems(&config.signing.previous_key_pems)?;
+        ga4gh_http::reject_published_signing_keys(keys.jwks())
+            .map_err(crate::error::BrokerError::Config)?;
         if let Some(path) = config.tls.extra_ca_bundle.as_deref() {
             tracing::info!(path, "adding extra CA bundle to bundled webpki roots");
         }

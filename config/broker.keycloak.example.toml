@@ -56,3 +56,9 @@ name = "local-registry"
 url = "http://visa-registry:8081"
 api_key_env = "REGISTRY_BOOTSTRAP_API_KEY"
 required = true
+
+# Drop visas that the registry did not sign. One JWKS: visas from another issuer
+# are dropped too, so a second visa source needs this off.
+[token_claims]
+verify_embedded_visas = true
+jwks_url = "http://visa-registry:8081/jwks.json"

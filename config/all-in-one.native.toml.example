@@ -40,6 +40,12 @@ url = "http://127.0.0.1:8081"
 url = "http://127.0.0.1:8090"
 sync_api_key_env = "ADS_DAC_API_KEY"
 
+# Drop visas that the registry did not sign. One JWKS: visas from another issuer
+# are dropped too, so a second visa source needs this off.
+[broker.token_claims]
+verify_embedded_visas = true
+jwks_url = "http://127.0.0.1:8081/jwks.json"
+
 [visa_registry.server]
 host = "127.0.0.1"
 port = 8081

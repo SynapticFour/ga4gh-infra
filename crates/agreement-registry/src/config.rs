@@ -24,7 +24,7 @@ pub struct ServerConfig {
 }
 
 fn default_environment() -> String {
-    "dev".to_string()
+    ga4gh_http::default_environment()
 }
 
 impl AgreementRegistryConfig {
@@ -42,9 +42,6 @@ impl AgreementRegistryConfig {
     }
 
     pub fn is_development(&self) -> bool {
-        matches!(
-            self.server.environment.as_str(),
-            "development" | "dev" | "local"
-        )
+        ga4gh_http::is_development(&self.server.environment)
     }
 }

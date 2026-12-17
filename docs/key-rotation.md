@@ -32,3 +32,13 @@ If you cannot run two replicas, schedule a maintenance window: Passport TTL is 9
 ## Multi-key JWKS
 
 `signing.previous_key_pems` publishes extra RSA keys in `/jwks.json` without using them to sign. Use it for overlap in a single replica. Remove the previous PEM after TTL + JWKS cache.
+
+## API keys
+
+`REGISTRY_BOOTSTRAP_API_KEY` and `ADS_DAC_API_KEY` are stored as hashes. Through `0.2.16` a changed value was ignored once the database held a key, and the old key stayed valid. Now the value in the environment is the active key:
+
+1. Set the new value for every service that uses it. Registry key: visa-registry, broker, ADS. ADS key: ADS, broker, admin-ui, and resource services.
+2. Restart visa-registry and ADS first, then the others. The old key is revoked when its service starts, so the others fail until they restart.
+3. The log line `api_key.rotated` confirms it. Putting the old value back re-activates it.
+
+Keys that were added to `api_keys` under another name are not touched. After upgrading from `0.2.16` or older, check that the value in the environment is the one your clients use: it wins at the first start.

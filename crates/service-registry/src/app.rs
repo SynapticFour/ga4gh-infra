@@ -27,6 +27,9 @@ pub struct AppState {
 impl AppState {
     /// Build application state from configuration.
     pub async fn initialize(config: RegistryConfig) -> Result<Arc<Self>, RegistryError> {
+        config
+            .reject_published_secrets()
+            .map_err(RegistryError::Config)?;
         let database_url = config.database_url()?;
         let store = ServiceStore::connect(&config.database, &database_url).await?;
         let registration_key = config.registration_api_key().ok();

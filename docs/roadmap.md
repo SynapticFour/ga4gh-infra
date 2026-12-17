@@ -43,7 +43,7 @@ just test-integration   # testcontainers (ignored tests)
 ./scripts/e2e.sh
 ```
 
-CI (`.github/workflows/ci.yml`) runs fmt, clippy, workspace unit tests, library all-features tests, `cargo-audit`, testcontainers integration, and Docker e2e on push/PR. Coverage and ARM cross-build remain scheduled.
+`.github/workflows/checks.yml` runs fmt, clippy, and the workspace tests on pull requests and `main`. `.github/workflows/ci.yml` adds `cargo-audit`, testcontainers integration, Docker e2e, coverage, and the ARM build; it is started by hand ([CI.md](CI.md)).
 
 ---
 

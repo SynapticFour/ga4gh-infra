@@ -104,7 +104,13 @@ fn selected_visas(
     };
     visa_jwts
         .iter()
-        .filter(|jwt| verifier.verify(jwt, subject).is_ok())
+        .filter(|jwt| match verifier.verify(jwt, subject) {
+            Ok(_) => true,
+            Err(err) => {
+                tracing::warn!(error = %err, "visa dropped: verification failed");
+                false
+            }
+        })
         .cloned()
         .collect()
 }

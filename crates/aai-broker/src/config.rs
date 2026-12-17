@@ -106,7 +106,7 @@ fn default_admin_api_key_env() -> String {
 }
 
 fn default_environment() -> String {
-    "dev".to_string()
+    ga4gh_http::default_environment()
 }
 
 /// RS256 signing key configuration.
@@ -217,7 +217,7 @@ pub struct TokenClaimsConfig {
     #[serde(default)]
     pub audiences: Vec<String>,
     /// When true, drop visa JWTs that fail the signature check before embedding.
-    /// Default off. Example configs leave it off.
+    /// Default off, because it needs the issuer's JWKS. Example configs turn it on.
     #[serde(default)]
     pub verify_embedded_visas: bool,
     /// Visa-issuer JWKS file. Mutually exclusive with `jwks_url`.
@@ -348,33 +348,27 @@ impl BrokerConfig {
 
     /// Returns `true` when the deployment is explicitly marked as development.
     pub fn is_development(&self) -> bool {
-        matches!(
-            self.server.environment.as_str(),
-            "development" | "dev" | "local"
-        )
+        ga4gh_http::is_development(&self.server.environment)
     }
 
-    /// Known-insecure bootstrap secrets that must never run outside development.
+    /// Refuse documented development secrets and unfilled placeholders outside
+    /// development: every secret this broker reads from the environment.
     pub fn reject_insecure_bootstrap_secrets(&self) -> Result<(), String> {
-        if self.is_development() || std::env::var("GA4GH_ALLOW_DEV_SECRETS").is_ok() {
-            return Ok(());
-        }
-        let Ok(secret) = self.cookie_secret() else {
-            return Ok(());
-        };
-        const BLOCKED: &[&str] = &[
-            "dev-broker-cookie-secret",
-            "change-me",
-            "secret",
-            "password",
+        let mut names = vec![
+            self.session.cookie_secret_env.as_str(),
+            self.server.admin_api_key_env.as_str(),
         ];
-        if BLOCKED.iter().any(|blocked| secret == *blocked) {
-            return Err(
-                "BROKER_COOKIE_SECRET is a documented development value; set a unique secret before production use"
-                    .to_string(),
-            );
-        }
-        Ok(())
+        names.extend(self.upstream_idps.iter().map(|idp| &*idp.client_secret_env));
+        names.extend(self.visa_sources.iter().map(|source| &*source.api_key_env));
+        names.extend(self.ads.iter().map(|ads| &*ads.sync_api_key_env));
+        names.sort_unstable();
+        names.dedup();
+        ga4gh_http::reject_published_secrets(
+            &self.server.environment,
+            names
+                .into_iter()
+                .map(|name| (name, std::env::var(name).ok())),
+        )
     }
 
     /// Audience and visa-verifier rules from ADR-004. Runs even when the feature is off.
