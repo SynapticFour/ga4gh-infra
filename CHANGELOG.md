@@ -4,6 +4,8 @@ Identity-plane hardening for institute production. From `ga4gh-infra-v0.2.13` th
 
 ## [Unreleased]
 
+- **Pins: Ferrum v0.5.1, HelixTest v0.2.2** in `VERSIONS.lock`. Ferrum v0.5.1 fixes its built-in RS256/ES256 Passport check and filters the DRS object list by access rules. HelixTest v0.2.2 seeds the edge fixture on Ferrum's `/api/v1/drs` path.
+
 ## [ga4gh-infra-v0.2.17] - 2026-12-18
 
 Image tags are `:0.2.17`. Crate `version` is `0.2.17`. Security release: upgrade from every earlier tag, and read the entries marked **Breaking** and **Check before upgrading** first.
