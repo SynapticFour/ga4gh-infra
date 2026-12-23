@@ -1,0 +1,48 @@
+# A node that decides about its own data: the ADS alone, on SQLite.
+#
+# For an institute that holds data and wants the access decisions to be its
+# own, without running the rest of the stack. It is not the demo stack and not
+# docker-compose.prod.example.yml -- there is no Postgres here, and no broker:
+# this node trusts the brokers named in its config and nothing else.
+#
+# Usage (from repo root):
+#   cp config/ads.node.example.toml config/ads.node.toml   # edit the marked lines
+#   export ADS_DAC_API_KEY=...      # the key the resource server presents
+#   export GA4GH_API_KEY_PEPPER=... # same value as long as this node lives
+#   docker compose -f docker/docker-compose.node-ads.example.yml up -d
+#
+# Both secrets must outlive restarts: a new pepper invalidates every stored
+# API key, and the node then refuses the resource server it was built for.
+#
+# Pin ACCESS_DECISION_SERVICE_VERSION to a release tag, not latest.
+
+services:
+  access-decision-service:
+    image: ${GA4GH_IMAGE_PREFIX:-ghcr.io/synapticfour}/access-decision-service:${ACCESS_DECISION_SERVICE_VERSION:-0.2.17}
+    command: ["/config/access-decision-service.toml"]
+    environment:
+      ADS_DAC_API_KEY: ${ADS_DAC_API_KEY:?set ADS_DAC_API_KEY}
+      GA4GH_API_KEY_PEPPER: ${GA4GH_API_KEY_PEPPER:?set GA4GH_API_KEY_PEPPER}
+      RUST_LOG: ${RUST_LOG:-info}
+    volumes:
+      - ../config/ads.node.toml:/config/access-decision-service.toml:ro
+      - ads_data:/data
+    ports:
+      # Local only. The resource server reaches it over the shared network
+      # below, or over a tunnel; do not publish this to the internet without a
+      # proxy that terminates TLS.
+      - "127.0.0.1:8090:8090"
+    # Measured at 23 MB resident after migration. The cap is the point at which
+    # something has gone wrong, not a target.
+    mem_limit: 128m
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8090/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  # Holds every grant this node has issued. Back it up.
+  ads_data:
