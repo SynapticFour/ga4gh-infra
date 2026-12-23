@@ -47,10 +47,13 @@ async fn node_app(dir: &std::path::Path) -> Router {
     )
 }
 
+/// The service key goes in `x-api-key`. An `Authorization: Bearer` is a researcher's
+/// token, not a service key, and sending one there produces a refusal for a different
+/// reason -- which would make these tests pass without proving anything.
 async fn status(app: &Router, verb: &str, uri: &str, key: Option<&str>, body: &str) -> StatusCode {
     let mut request = Request::builder().method(verb).uri(uri);
     if let Some(key) = key {
-        request = request.header("authorization", format!("Bearer {key}"));
+        request = request.header("x-api-key", key);
     }
     if verb == "POST" {
         request = request.header("content-type", "application/json");
@@ -78,17 +81,36 @@ async fn the_node_profile_serves_the_endpoints_a_resource_server_needs() {
         status(&app, "POST", "/ads/v1/introspect", None, r#"{"token":"x"}"#).await,
         StatusCode::UNAUTHORIZED,
     );
-    // With the key, the service decides -- here, that the token is unusable.
+    // With the key, the service gets as far as the token and finds it unusable. The body
+    // is the one Ferrum sends, dataset_id included: the ADS takes a UUID there, so a node
+    // whose dataset ids are human-readable names would see every request refused for
+    // failing to parse rather than for lacking a grant.
     assert_eq!(
         status(
             &app,
             "POST",
             "/ads/v1/introspect",
             Some(API_KEY),
-            r#"{"token":"not-a-jwt"}"#
+            r#"{"token":"not-a-jwt","resource":"drs:obj1","action":"read",
+                "dataset_id":"6f1e9d1c-0b5a-4a7e-9c2f-2a3b4c5d6e7f"}"#
         )
         .await,
         StatusCode::BAD_REQUEST,
+    );
+
+    // A dataset id that is not a UUID does not reach the decision at all. This is the
+    // mistake an operator makes first, and it is worth it failing loudly in a test here
+    // rather than quietly at a node where every reader is turned away.
+    assert_eq!(
+        status(
+            &app,
+            "POST",
+            "/ads/v1/introspect",
+            Some(API_KEY),
+            r#"{"token":"not-a-jwt","resource":"drs:obj1","dataset_id":"pathogen-za-2026"}"#
+        )
+        .await,
+        StatusCode::UNPROCESSABLE_ENTITY,
     );
 }
 
@@ -97,11 +119,11 @@ async fn the_node_profile_says_plainly_that_it_cannot_sign_visas() {
     let dir = tempfile::tempdir().expect("tempdir");
     let app = node_app(dir.path()).await;
 
-    // The profile leaves [visa_registry] out, so signed visas are unavailable.
-    // The point of this test is that the node says so instead of failing in a
-    // way the operator has to guess at: a node which only answers
-    // introspection does not need a registry, and should not pretend to have
-    // one. A 5xx here would mean the documented profile looks broken.
+    // The profile leaves [visa_registry] out, so signed visas are unavailable. The
+    // deployment is not broken, and the answer must not suggest it is: before this
+    // test the handler returned 500 and "an internal error occurred", which sends an
+    // operator looking for a fault that does not exist. 501 says the request was
+    // understood and this deployment does not implement it.
     let code = status(
         &app,
         "GET",
@@ -110,8 +132,9 @@ async fn the_node_profile_says_plainly_that_it_cannot_sign_visas() {
         "",
     )
     .await;
-    assert!(
-        code.is_client_error(),
-        "signed visas without a registry must be a clear refusal, got {code}",
+    assert_eq!(
+        code,
+        StatusCode::NOT_IMPLEMENTED,
+        "a node without a registry must say so, not look broken",
     );
 }

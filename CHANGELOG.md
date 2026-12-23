@@ -5,6 +5,7 @@ Identity-plane hardening for institute production. From `ga4gh-infra-v0.2.13` th
 ## [Unreleased]
 
 - **A node can run its own ADS.** `config/ads.node.example.toml` and `docker/docker-compose.node-ads.example.yml` deploy the Access Decision Service by itself on SQLite -- no Postgres, no broker, no admin-ui -- for an institute that holds its own data and wants the decisions about it to be its own. Measured at 23 MB resident. `tests/node_profile.rs` loads the example file the documentation points at, so a drifted example fails in CI rather than at the institute. Signed visas stay unavailable without a `[visa_registry]`, and the profile says so instead of failing obscurely. See docs/deployment-scenarios.md.
+- **A deliberately absent feature no longer looks like a fault.** `AdsError::NotConfigured` answers **501 Not Implemented** and says what is missing, where `Config` answered 500 with "an internal error occurred". Signed visas on a node with no `[visa_registry]` were the case that found this: the profile documents them as unavailable, and the service now says so instead of sending the operator to look for a broken server.
 
 - Pin Ferrum v0.5.7 (`9fde0000`).
 

@@ -14,6 +14,15 @@ use thiserror::Error;
 pub enum AdsError {
     #[error("configuration error: {0}")]
     Config(String),
+    /// A function this deployment deliberately does not provide.
+    ///
+    /// Distinct from `Config`: nothing is broken and nothing needs fixing on the
+    /// server. The node-ADS profile (docs/deployment-scenarios.md) runs without a
+    /// visa-registry on purpose, and an operator asking for signed visas there should
+    /// be told that this deployment does not do that -- not handed a 500 and
+    /// "an internal error occurred", which reads as a fault and starts a hunt for one.
+    #[error("not available in this deployment: {0}")]
+    NotConfigured(String),
     #[error("invalid request: {0}")]
     BadRequest(String),
     #[error("unauthorized")]
@@ -59,6 +68,8 @@ impl AdsError {
             Self::Forbidden => StatusCode::FORBIDDEN,
             Self::NotFound => StatusCode::NOT_FOUND,
             Self::Conflict(_) => StatusCode::CONFLICT,
+            // 501: the request is understood, this deployment does not implement it.
+            Self::NotConfigured(_) => StatusCode::NOT_IMPLEMENTED,
             Self::Config(_) | Self::Database(_) | Self::Internal(_) => {
                 StatusCode::INTERNAL_SERVER_ERROR
             }
@@ -72,6 +83,9 @@ impl AdsError {
             Self::Forbidden => "Forbidden".to_string(),
             Self::NotFound => "Not found".to_string(),
             Self::Conflict(message) => message.clone(),
+            // Said out loud on purpose: it names what to configure, and reveals nothing
+            // an operator could not read in the deployment's own documentation.
+            Self::NotConfigured(message) => message.clone(),
             Self::Config(_) | Self::Database(_) | Self::Internal(_) => {
                 "An internal error occurred".to_string()
             }

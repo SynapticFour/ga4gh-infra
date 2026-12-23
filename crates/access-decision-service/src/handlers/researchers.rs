@@ -54,7 +54,7 @@ pub async fn get_researcher_signed_visas(
     RequireDac(_operator): RequireDac,
 ) -> Result<Json<SignedVisasResponse>, AdsError> {
     if state.visa_registry.is_none() {
-        return Err(AdsError::Config(
+        return Err(AdsError::NotConfigured(
             "visa_registry integration is not configured".to_string(),
         ));
     }

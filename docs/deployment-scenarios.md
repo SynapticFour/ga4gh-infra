@@ -82,7 +82,11 @@ node: **23 MB resident**, 152 KB of database after migration -- small enough to
 sit beside a resource server rather than needing a machine of its own.
 
 The node answers `POST /ads/v1/introspect`, which is what a resource server asks
-before it hands out data, and it keeps its own audit trail of the DAC's
+before it hands out data. The service key goes in the **`X-API-Key`** header; an
+`Authorization: Bearer` there is read as a researcher's token, not as a service
+key. `dataset_id` in that request is a **UUID** -- the id the ADS assigned -- so a
+resource server that sends a human-readable dataset name gets a validation error
+rather than a decision, and it keeps its own audit trail of the DAC's
 decisions. The federation is in who answers that question, not in who stores the
 reads: a node running this profile decides about its data itself, and the hub
 learns the outcome rather than making it.
@@ -91,7 +95,7 @@ learns the outcome rather than making it.
 
 | | |
 |---|---|
-| Issue signed visas | `[visa_registry]` is left out, so `GET /researchers/:id/signed-visas` refuses with "visa_registry integration is not configured". A node that only answers introspection does not need one; add the section when it should mint visas other services will trust. |
+| Issue signed visas | `[visa_registry]` is left out, so `GET /researchers/:id/signed-visas` answers **501 Not Implemented** with "visa_registry integration is not configured". A node that only answers introspection does not need one; add the section when it should mint visas other services will trust. |
 | Trust any broker by default | `[[oidc.trusted_brokers]]` has no default. With none configured every introspection answers inactive -- safe, and useless. Name the brokers whose passports this node accepts. |
 | Run a DAC interface | Decisions arrive over the API. Pair it with admin-ui from the full stack if the committee wants a browser. |
 
