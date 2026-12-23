@@ -64,6 +64,49 @@ Visa-registry persists to a Docker volume; service-registry still uses the Compo
 
 ---
 
+## One node, its own decisions (ADS alone + SQLite)
+
+**Goal:** An institute holds its own data and wants the access decisions about
+it to be its own, without running the rest of the stack.
+
+```bash
+cp config/ads.node.example.toml config/ads.node.toml   # edit the marked lines
+export ADS_DAC_API_KEY=...        # the key the resource server presents
+export GA4GH_API_KEY_PEPPER=...   # keep this value for the life of the node
+docker compose -f docker/docker-compose.node-ads.example.yml up -d
+```
+
+This is the ADS by itself: no Postgres, no broker, no admin-ui. State is one
+SQLite file under `/data`, the volume the image declares. Measured on a 1 vCPU
+node: **23 MB resident**, 152 KB of database after migration -- small enough to
+sit beside a resource server rather than needing a machine of its own.
+
+The node answers `POST /ads/v1/introspect`, which is what a resource server asks
+before it hands out data, and it keeps its own audit trail of the DAC's
+decisions. The federation is in who answers that question, not in who stores the
+reads: a node running this profile decides about its data itself, and the hub
+learns the outcome rather than making it.
+
+**What this profile deliberately does not do:**
+
+| | |
+|---|---|
+| Issue signed visas | `[visa_registry]` is left out, so `GET /researchers/:id/signed-visas` refuses with "visa_registry integration is not configured". A node that only answers introspection does not need one; add the section when it should mint visas other services will trust. |
+| Trust any broker by default | `[[oidc.trusted_brokers]]` has no default. With none configured every introspection answers inactive -- safe, and useless. Name the brokers whose passports this node accepts. |
+| Run a DAC interface | Decisions arrive over the API. Pair it with admin-ui from the full stack if the committee wants a browser. |
+
+**Back up the volume.** It holds every grant this node has issued; losing it
+loses the record of who was allowed what, and the node restarts with an empty
+catalogue. Keep `GA4GH_API_KEY_PEPPER` stable too: a new pepper invalidates
+every stored API key, and the node then refuses the resource server it was built
+for.
+
+`config/ads.node.example.toml` is loaded by
+`crates/access-decision-service/tests/node_profile.rs`, so the example in this
+repository is the one that is tested to start, migrate and answer.
+
+---
+
 ## Multi-institute federation (future)
 
 **Goal:** Multiple institutes, shared or federated visa sources, researcher home-org brokering.

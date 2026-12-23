@@ -1,0 +1,59 @@
+# One node's own Access Decision Service.
+#
+# This profile is for an institute that holds its own data and wants to decide
+# about it itself, without running the rest of the stack: no Postgres, no
+# broker of its own, no admin-ui. The ADS keeps its state in a single SQLite
+# file, which makes the node small enough to run beside a resource server on
+# modest hardware (measured: 23 MB resident, 152 KB of database after
+# migration).
+#
+# What this profile does:
+#   - accepts access requests and records the DAC's decisions
+#   - answers POST /ads/v1/introspect, which is what a resource server asks
+#     before it hands out data
+#   - keeps its own audit trail
+#
+# What it does NOT do, by design:
+#   - issue signed visas. GET /researchers/:id/signed-visas answers
+#     "visa_registry integration is not configured" until a [visa_registry] is
+#     added. A node that only answers introspection does not need one.
+#   - trust any broker you have not listed below. Fill in the brokers whose
+#     passports this node accepts; there is no default.
+#
+# Copy to config/ads.node.toml and edit the marked lines.
+
+[server]
+host = "0.0.0.0"
+port = 8090
+# The address this node is reached at, without a trailing slash. It appears in
+# service-info and in the visas this node issues as their source, so a wrong
+# value is a wrong claim about where a decision came from.
+external_url = "https://ads.institute.example"    # EDIT
+environment = "production"
+
+[database]
+driver = "sqlite"
+# A file, not a directory, under /data -- the volume the image declares and the
+# only place its unprivileged user may write. Put it on the volume you back up:
+# it holds every
+# grant this node has issued. Losing it means losing the record of who was
+# allowed what, and the node will start again with an empty catalogue.
+url = "sqlite:///data/ads.sqlite?mode=rwc"
+auto_migrate = true
+
+[oidc]
+jwks_cache_ttl_seconds = 300
+
+# The brokers whose passports this node accepts. One block per broker. With
+# none, every introspection answers inactive -- which is safe, and useless.
+[[oidc.trusted_brokers]]
+issuer = "https://broker.example.org"             # EDIT
+jwks_uri = "https://broker.example.org/jwks.json" # EDIT
+
+[auth]
+# Read from the environment, never written here: the resource server presents
+# this key to ask for a decision.
+bootstrap_api_key_env = "ADS_DAC_API_KEY"
+
+[visas]
+default_source_url = "https://ads.institute.example"  # EDIT, same as external_url
