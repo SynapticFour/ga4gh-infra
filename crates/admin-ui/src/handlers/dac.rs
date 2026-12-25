@@ -394,6 +394,42 @@ mod tests {
         assert!(html.contains("2026-06-17 18:55 UTC"));
     }
 
+    /// The requirement is said beside the field, not in a dialog that stops the page.
+    ///
+    /// A browser alert blocks everything until it is dismissed, cannot be translated with
+    /// the rest of the interface, and tells a reviewer at the most delicate moment that
+    /// this corner of the product was not cared for. The server still enforces the rule
+    /// (require_reason in the decision service); this is only where the person is told.
+    #[test]
+    fn no_action_opens_a_dialog_that_stops_the_page() {
+        let template = include_str!("../../templates/dac/queue_row.html");
+        for call in ["alert(", "confirm(", "prompt("] {
+            assert!(
+                !template.contains(call),
+                "{call} is back in the queue row: it blocks the page and cannot be translated"
+            );
+        }
+        assert!(
+            template.contains("reason-note-"),
+            "the requirement has to be said somewhere, and the field is where"
+        );
+        assert!(
+            template.contains("role=\"status\""),
+            "a message a sighted person sees must also be announced"
+        );
+    }
+
+    /// A reason nobody wrote is not a reason.
+    #[test]
+    fn the_no_script_path_invents_no_reason() {
+        let template = include_str!("../../templates/dac/queue_row.html");
+        assert!(
+            !template.contains("approved via form"),
+            "the no-script form filled the reason in by itself, so the record carried a \
+             sentence no reviewer wrote; approve needs no reason, so it now sends none"
+        );
+    }
+
     #[test]
     fn an_open_row_says_what_was_decided_here_before() {
         let mut row = sample_row();

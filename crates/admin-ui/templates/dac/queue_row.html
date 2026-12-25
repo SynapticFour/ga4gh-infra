@@ -23,7 +23,12 @@
       {% if row.precedent_split %}⚠ {% endif %}{{ row.precedent }}
     </p>
     <label class="note" for="reason-{{ row.id }}">Comment</label>
-    <input type="text" id="reason-{{ row.id }}" name="reason" placeholder="Optional for approve; required for reject/escalate" size="22" aria-label="Review comment">
+    <input type="text" id="reason-{{ row.id }}" name="reason" placeholder="Optional for approve; required for reject/escalate" size="22" aria-label="Review comment"
+      aria-describedby="reason-note-{{ row.id }}"
+      hx-on:input="document.getElementById('reason-note-{{ row.id }}').hidden = true">
+    <p class="note dac-reason-missing" id="reason-note-{{ row.id }}" role="status" hidden>
+      A reason is required to reject or escalate.
+    </p>
     <button type="button" class="btn btn-primary"
       hx-post="/dac/requests/{{ row.id }}/approve"
       hx-target="#request-{{ row.id }}"
@@ -38,7 +43,7 @@
       hx-include="#reason-{{ row.id }}"
       hx-indicator="#request-{{ row.id }}"
       hx-sync="#request-{{ row.id }}:drop"
-      hx-on::before-request="if(!document.getElementById('reason-{{ row.id }}').value.trim()){event.preventDefault();alert('A reason is required to reject.');}">Reject</button>
+      hx-on::before-request="const f=document.getElementById('reason-{{ row.id }}');if(!f.value.trim()){event.preventDefault();document.getElementById('reason-note-{{ row.id }}').hidden=false;f.focus();}">Reject</button>
     <button type="button" class="btn"
       hx-post="/dac/requests/{{ row.id }}/escalate"
       hx-target="#request-{{ row.id }}"
@@ -46,10 +51,9 @@
       hx-include="#reason-{{ row.id }}"
       hx-indicator="#request-{{ row.id }}"
       hx-sync="#request-{{ row.id }}:drop"
-      hx-on::before-request="if(!document.getElementById('reason-{{ row.id }}').value.trim()){event.preventDefault();alert('A reason is required to escalate.');}">Escalate</button>
+      hx-on::before-request="const f=document.getElementById('reason-{{ row.id }}');if(!f.value.trim()){event.preventDefault();document.getElementById('reason-note-{{ row.id }}').hidden=false;f.focus();}">Escalate</button>
     <noscript>
       <form method="post" action="/dac/requests/{{ row.id }}/approve" class="dac-noscript-form">
-        <input type="hidden" name="reason" value="approved via form">
         <button type="submit" class="btn btn-primary">Approve (no JS)</button>
       </form>
     </noscript>

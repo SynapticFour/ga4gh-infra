@@ -218,6 +218,13 @@ tr.htmx-request .btn {
 .dac-actions form {
   margin-right: 0.35rem;
 }
+/* The requirement said where the person is typing, instead of in a dialog that stopped
+ * the page. --err on a panel: 4.68:1 today, 9.17:1 once the shared palette lands. */
+.dac-reason-missing {
+  color: var(--err);
+  margin: 0 0 0.35rem 0;
+}
+
 /* What this committee decided last time on the same dataset. Muted on surface: 5.64:1. */
 .dac-precedent {
   margin: 0 0 0.35rem 0;
