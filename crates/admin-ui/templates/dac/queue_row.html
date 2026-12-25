@@ -18,6 +18,10 @@
     {% if row.resolved %}
     <span class="note">✓ {{ row.status }} — no further action</span>
     {% else %}
+    <p class="note dac-precedent{% if row.precedent_split %} dac-precedent-split{% endif %}"
+       {% if row.precedent_split %}title="Earlier decisions on this dataset went both ways"{% endif %}>
+      {% if row.precedent_split %}⚠ {% endif %}{{ row.precedent }}
+    </p>
     <label class="note" for="reason-{{ row.id }}">Comment</label>
     <input type="text" id="reason-{{ row.id }}" name="reason" placeholder="Optional for approve; required for reject/escalate" size="22" aria-label="Review comment">
     <button type="button" class="btn btn-primary"

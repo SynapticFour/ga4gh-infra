@@ -51,6 +51,12 @@ pub struct QueueRow {
     pub duo_compatible: bool,
     pub submitted: FormattedDateTime,
     pub resolved: bool,
+    /// How this committee resolved earlier requests on the same dataset.
+    pub precedent: String,
+    /// Those earlier decisions went both ways, which is worth seeing before adding to them.
+    pub precedent_split: bool,
+    /// Nobody has decided on this dataset yet.
+    pub precedent_first: bool,
 }
 
 fn status_label(status: AccessRequestStatus) -> &'static str {
@@ -98,7 +104,9 @@ fn build_queue_row(
     request: &AccessRequest,
     datasets: &HashMap<Uuid, Dataset>,
     projects: &HashMap<Uuid, ResearchProject>,
+    all_requests: &[AccessRequest],
 ) -> QueueRow {
+    let precedent = crate::precedent::precedent_for(request, all_requests);
     let dataset_refs: HashMap<Uuid, &Dataset> = datasets.iter().map(|(k, v)| (*k, v)).collect();
     let project_refs: HashMap<Uuid, &ResearchProject> =
         projects.iter().map(|(k, v)| (*k, v)).collect();
@@ -118,6 +126,9 @@ fn build_queue_row(
         duo_compatible,
         submitted: FormattedDateTime::from_utc(request.created_at),
         resolved,
+        precedent: precedent.summary(),
+        precedent_split: precedent.is_split(),
+        precedent_first: precedent.is_first(),
     }
 }
 
@@ -129,7 +140,7 @@ async fn build_queue_rows(
     let (datasets, projects) = lookup_maps(state, groups).await;
     requests
         .iter()
-        .map(|r| build_queue_row(r, &datasets, &projects))
+        .map(|r| build_queue_row(r, &datasets, &projects, requests))
         .collect()
 }
 
@@ -218,8 +229,15 @@ async fn dac_action_response(
             );
             if is_htmx(headers) {
                 let (datasets, projects) = lookup_maps(state, groups).await;
+                // The precedent is counted from the queue, not from this one request: an
+                // empty slice would quietly render as "first decision on this dataset".
+                let queue = state
+                    .clients
+                    .ads_dac_queue(groups)
+                    .await
+                    .unwrap_or_default();
                 return QueueRowTemplate {
-                    row: build_queue_row(&request, &datasets, &projects),
+                    row: build_queue_row(&request, &datasets, &projects, &queue),
                 }
                 .into_response();
             }
@@ -345,6 +363,9 @@ mod tests {
                 iso: "2026-06-17T18:55:00+00:00".into(),
             },
             resolved: false,
+            precedent: "First decision on this dataset".into(),
+            precedent_split: false,
+            precedent_first: true,
         }
     }
 
@@ -371,6 +392,57 @@ mod tests {
         assert!(html.contains("Demo Cohort"));
         assert!(html.contains("Pilot Study"));
         assert!(html.contains("2026-06-17 18:55 UTC"));
+    }
+
+    #[test]
+    fn an_open_row_says_what_was_decided_here_before() {
+        let mut row = sample_row();
+        row.precedent = "2 earlier requests here were approved".into();
+        row.precedent_first = false;
+        let html = QueuePartial {
+            requests: vec![row],
+            degraded: false,
+            message: None,
+        }
+        .render()
+        .expect("render queue");
+        assert!(html.contains("2 earlier requests here were approved"));
+        assert!(!html.contains("dac-precedent-split"));
+    }
+
+    #[test]
+    fn a_split_precedent_is_marked_so_a_reviewer_cannot_miss_it() {
+        let mut row = sample_row();
+        row.precedent = "Earlier decisions here disagree: 2 approved, 1 rejected".into();
+        row.precedent_split = true;
+        row.precedent_first = false;
+        let html = QueuePartial {
+            requests: vec![row],
+            degraded: false,
+            message: None,
+        }
+        .render()
+        .expect("render queue");
+        assert!(html.contains("dac-precedent-split"));
+        assert!(html.contains("disagree"));
+        assert!(html.contains("went both ways"));
+    }
+
+    #[test]
+    fn a_resolved_row_carries_no_precedent_block() {
+        let mut row = sample_row();
+        row.resolved = true;
+        row.precedent = "2 earlier requests here were approved".into();
+        row.precedent_first = false;
+        let html = QueuePartial {
+            requests: vec![row],
+            degraded: false,
+            message: None,
+        }
+        .render()
+        .expect("render queue");
+        assert!(!html.contains("dac-precedent"));
+        assert!(html.contains("no further action"));
     }
 
     #[test]

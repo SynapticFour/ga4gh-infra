@@ -148,6 +148,42 @@ pub(crate) const STRINGS: &[(&str, &str, &str)] = &[
     ("Rejected", "Abgelehnt", "Refusée"),
     ("Escalated", "Weitergeleitet", "Transmise"),
     ("✓ {} — no further action", "✓ {} – nichts weiter zu tun", "✓ {} — aucune autre action"),
+    // What this committee decided last time on the same dataset.
+    (
+        "First decision on this dataset",
+        "Erste Entscheidung zu diesem Datensatz",
+        "Première décision sur ce jeu de données",
+    ),
+    (
+        "Earlier decisions here disagree: {} approved, {} rejected",
+        "Frühere Entscheidungen hier widersprechen sich: {} genehmigt, {} abgelehnt",
+        "Les décisions antérieures divergent ici : {} approuvées, {} refusées",
+    ),
+    (
+        "1 earlier request here was approved",
+        "1 früherer Antrag hier wurde genehmigt",
+        "1 demande antérieure a été approuvée ici",
+    ),
+    (
+        "{} earlier requests here were approved",
+        "{} frühere Anträge hier wurden genehmigt",
+        "{} demandes antérieures ont été approuvées ici",
+    ),
+    (
+        "1 earlier request here was rejected",
+        "1 früherer Antrag hier wurde abgelehnt",
+        "1 demande antérieure a été refusée ici",
+    ),
+    (
+        "{} earlier requests here were rejected",
+        "{} frühere Anträge hier wurden abgelehnt",
+        "{} demandes antérieures ont été refusées ici",
+    ),
+    (
+        "Earlier decisions on this dataset went both ways",
+        "Frühere Entscheidungen zu diesem Datensatz fielen unterschiedlich aus",
+        "Les décisions antérieures sur ce jeu de données ont divergé",
+    ),
     ("Compatible — score {}/100", "Passt – {}/100 Punkte", "Compatible — score {}/100"),
     ("Incompatible — score {}/100", "Passt nicht – {}/100 Punkte", "Incompatible — score {}/100"),
     ("Not evaluated", "Nicht geprüft", "Non évaluée"),
