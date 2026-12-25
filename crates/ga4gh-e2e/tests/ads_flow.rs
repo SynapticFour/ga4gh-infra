@@ -81,7 +81,7 @@ async fn stack_ads_grant_authorizes_via_introspect() {
             "researcher_id": subject,
             "dataset_id": ads_dataset_id,
             "project_id": project_id,
-            "justification": "E2E ADS grant flow"
+            "justification": "E2E ADS grant flow: a researcher asks for one dataset and gets a grant."
         }))
         .send()
         .await
