@@ -11,7 +11,8 @@ pub(crate) use std::time::Duration;
 pub(crate) use crate::config::{DatabaseConfig, DatabaseDriver};
 pub(crate) use crate::error::AdsError;
 pub(crate) use crate::events::{
-    grant_created, grant_revoked, request_approved, request_created, request_rejected,
+    grant_created, grant_revoked, request_approved, request_created, request_escalated,
+    request_rejected,
 };
 pub(crate) use chrono::{DateTime, Utc};
 pub(crate) use ga4gh_types::{
@@ -345,15 +346,28 @@ pub(crate) fn parse_grant_source(raw: &str) -> Result<GrantSource, AdsError> {
     }
 }
 
-pub(crate) fn event_type_str(event_type: &AdsEventType) -> &'static str {
-    match event_type {
+/// The stored name of an event type.
+///
+/// AdsEventType is `#[non_exhaustive]`, so a crate outside ga4gh-types must keep a
+/// catch-all arm and the compiler cannot point at a type nobody mapped. This used to
+/// answer "unknown" there: the row went into audit_events under a name that
+/// `parse_event_type` then refuses, so the event was written and could never be read
+/// back. An audit log that silently drops a kind of entry is worse than one that refuses
+/// to write it, so an unmapped type is now an error at write time, naming itself.
+pub(crate) fn event_type_str(event_type: &AdsEventType) -> Result<&'static str, AdsError> {
+    Ok(match event_type {
         AdsEventType::GrantCreated => "grant.created",
         AdsEventType::GrantRevoked => "grant.revoked",
         AdsEventType::RequestCreated => "request.created",
         AdsEventType::RequestApproved => "request.approved",
         AdsEventType::RequestRejected => "request.rejected",
-        _ => "unknown",
-    }
+        AdsEventType::RequestEscalated => "request.escalated",
+        other => {
+            return Err(AdsError::Internal(format!(
+                "event type {other:?} has no stored name; add it to event_type_str and parse_event_type"
+            )))
+        }
+    })
 }
 
 pub(crate) fn parse_event_type(raw: &str) -> Result<AdsEventType, AdsError> {
@@ -363,6 +377,7 @@ pub(crate) fn parse_event_type(raw: &str) -> Result<AdsEventType, AdsError> {
         "request.created" => Ok(AdsEventType::RequestCreated),
         "request.approved" => Ok(AdsEventType::RequestApproved),
         "request.rejected" => Ok(AdsEventType::RequestRejected),
+        "request.escalated" => Ok(AdsEventType::RequestEscalated),
         other => Err(AdsError::Internal(format!("unknown event type {other}"))),
     }
 }
@@ -440,5 +455,107 @@ mod tests {
             .await
             .expect("list grants");
         assert_eq!(grants.len(), 1);
+    }
+
+    /// A request that is escalated must be findable in the audit log afterwards.
+    #[tokio::test]
+    async fn an_escalation_is_in_the_audit_log_and_reads_back() {
+        let store = test_store().await;
+        let dataset = store
+            .create_dataset(&CreateDatasetRequest {
+                name: "Escalation dataset".to_string(),
+                description: None,
+                duo_codes: vec![DuoCode::Gru],
+                external_id: None,
+                // off, so the request waits for a person instead of being auto-approved
+                auto_approve_enabled: false,
+                auto_approve_threshold: 100,
+                dac_group: None,
+                visibility: DatasetVisibility::Institute,
+                resource_type: AdsResourceType::Dataset,
+                remote_drs_base_url: None,
+            })
+            .await
+            .expect("create dataset");
+        let project = store
+            .create_project(&CreateProjectRequest {
+                researcher_id: "researcher@example.org".to_string(),
+                name: "Project".to_string(),
+                description: None,
+                duo_codes: vec![DuoCode::Gru],
+            })
+            .await
+            .expect("create project");
+        let evaluation = crate::duo::evaluate_duo_codes(
+            &dataset.duo_codes,
+            &project.duo_codes,
+            dataset.auto_approve_threshold,
+        );
+        let request = store
+            .create_access_request(
+                &CreateAccessRequestBody {
+                    researcher_id: "researcher@example.org".to_string(),
+                    dataset_id: dataset.id,
+                    project_id: project.id,
+                    justification: Some(
+                        "Replicating the published cohort analysis on this dataset.".to_string(),
+                    ),
+                },
+                Some(evaluation),
+            )
+            .await
+            .expect("create request");
+        assert_eq!(request.status, AccessRequestStatus::Pending);
+
+        let escalated = store
+            .dac_escalate(
+                request.id,
+                "dac:reviewer",
+                Some("Needs the wider committee.".to_string()),
+            )
+            .await
+            .expect("escalate");
+        assert_eq!(escalated.status, AccessRequestStatus::Escalated);
+
+        // The log is what a committee hands an auditor, so the step that moved the
+        // decision must be in it -- and must survive being read back out.
+        let events = store
+            .list_audit_events(50, None)
+            .await
+            .expect("list events");
+        let escalation = events
+            .iter()
+            .find(|e| e.event_type == AdsEventType::RequestEscalated)
+            .expect("the escalation is in the audit log");
+        assert_eq!(
+            escalation
+                .payload
+                .get("request_id")
+                .and_then(|v| v.as_str()),
+            Some(request.id.to_string().as_str())
+        );
+        assert_eq!(
+            escalation.payload.get("actor").and_then(|v| v.as_str()),
+            Some("dac:reviewer")
+        );
+    }
+
+    #[test]
+    fn every_stored_event_name_reads_back_as_the_type_it_was_written_for() {
+        for event_type in [
+            AdsEventType::GrantCreated,
+            AdsEventType::GrantRevoked,
+            AdsEventType::RequestCreated,
+            AdsEventType::RequestApproved,
+            AdsEventType::RequestRejected,
+            AdsEventType::RequestEscalated,
+        ] {
+            let name = event_type_str(&event_type).expect("every known type has a stored name");
+            assert_eq!(
+                parse_event_type(name).expect("the stored name parses"),
+                event_type,
+                "{event_type:?} does not survive a round trip through its stored name"
+            );
+        }
     }
 }

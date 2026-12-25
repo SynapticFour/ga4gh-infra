@@ -11,6 +11,7 @@ ADS emits audit events to the `audit_events` SQL table and structured logs. `GET
 | Request created | `request.created` | `POST /access-requests` |
 | Request approved | `request.approved` | DAC approve or DUO auto-approval |
 | Request rejected | `request.rejected` | DAC reject |
+| Request escalated | `request.escalated` | DAC escalate |
 
 ## Payload shape
 
@@ -34,7 +35,7 @@ Payload keys vary by event type:
 - **grant.created** — `grant_id`, `researcher_id`, `dataset_id`
 - **grant.revoked** — `grant_id`, `researcher_id`, `dataset_id`, `actor` (when known)
 - **request.created** — `request_id`, `researcher_id`, `dataset_id`, `project_id`
-- **request.approved** / **request.rejected** — `request_id`, `researcher_id`, `dataset_id`, `project_id`, `actor`
+- **request.approved** / **request.rejected** / **request.escalated** — `request_id`, `researcher_id`, `dataset_id`, `project_id`, `actor`
 
 ## HTTP export
 
@@ -54,6 +55,13 @@ The **admin-ui** dashboard activity feed and audit log page consume this endpoin
 **AccessDecision** records (table `access_decisions`) capture DAC/system outcomes with actor
 and reason — suitable for DACReS-style audit. **AdsEvent** records are lighter-weight
 integration hooks for downstream SIEM, webhooks, or analytics.
+
+The two must stay in step for every outcome. Escalation recorded a decision but emitted no
+event for a while, so the admin UI's audit view and its CSV export — both of which read
+events, not decisions — showed nothing for the step where a decision changed hands, and a
+downstream SIEM saw approvals and rejections but never an escalation. Any new outcome needs
+both halves: a decision row and an event, with a stored name in `event_type_str` and
+`parse_event_type`.
 
 ## Future extensions
 

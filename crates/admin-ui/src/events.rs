@@ -140,6 +140,20 @@ pub fn format_event_label(event: &AdsEvent, ctx: &EventLabelContext) -> String {
                 format!("Access request rejected by {actor}")
             }
         }
+        AdsEventType::RequestEscalated => {
+            if let Some(d) = dataset {
+                let dataset_name = ctx.dataset_label(&d);
+                if let Some(r) = researcher {
+                    format!("Request for {dataset_name} from {r} escalated by {actor}")
+                } else {
+                    format!("Request for {dataset_name} escalated by {actor}")
+                }
+            } else if let Some(req) = request {
+                format!("Request {} escalated by {actor}", short_id(&req))
+            } else {
+                format!("Access request escalated by {actor}")
+            }
+        }
         _ => "Audit event".to_string(),
     }
 }
@@ -270,6 +284,29 @@ mod tests {
         assert!(label.contains("Heidelberg Cancer Cohort"));
         assert!(label.contains("bob@uni.de"));
         assert!(label.contains("dac-member-1"));
+    }
+
+    #[test]
+    fn escalation_label_names_the_dataset_and_who_escalated() {
+        let ctx = EventLabelContext::from_catalog(&[sample_dataset()], &[], &[]);
+        let mut payload = BTreeMap::new();
+        payload.insert(
+            "dataset_id".into(),
+            serde_json::json!("11111111-1111-1111-1111-111111111111"),
+        );
+        payload.insert("researcher_id".into(), serde_json::json!("bob@uni.de"));
+        payload.insert("actor".into(), serde_json::json!("dac-member-1"));
+        let label = format_event_label(&event(AdsEventType::RequestEscalated, payload), &ctx);
+        assert!(label.contains("escalated"), "label was: {label}");
+        assert!(
+            label.contains("Heidelberg Cancer Cohort"),
+            "label was: {label}"
+        );
+        assert!(label.contains("dac-member-1"), "label was: {label}");
+        assert!(
+            !label.contains("Audit event"),
+            "label fell through: {label}"
+        );
     }
 
     #[test]

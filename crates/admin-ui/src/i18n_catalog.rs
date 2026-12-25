@@ -123,6 +123,27 @@ pub(crate) const STRINGS: &[(&str, &str, &str)] = &[
     ("Access request rejected by {}", "Antrag abgelehnt von {}", "Demande refusée par {}"),
     ("Request {} approved by {}", "Antrag {} freigegeben von {}", "Demande {} acceptée par {}"),
     ("Request {} rejected by {}", "Antrag {} abgelehnt von {}", "Demande {} refusée par {}"),
+    // Escalation: the step where the decision changes hands.
+    (
+        "Request for {} from {} escalated by {}",
+        "Antrag zu {} von {} eskaliert durch {}",
+        "Demande concernant {} de {} transmise par {}",
+    ),
+    (
+        "Request for {} escalated by {}",
+        "Antrag zu {} eskaliert durch {}",
+        "Demande concernant {} transmise par {}",
+    ),
+    (
+        "Request {} escalated by {}",
+        "Antrag {} eskaliert durch {}",
+        "Demande {} transmise par {}",
+    ),
+    (
+        "Access request escalated by {}",
+        "Antrag eskaliert durch {}",
+        "Demande transmise par {}",
+    ),
     ("Audit event", "Protokolleintrag", "Événement du journal"),
     ("system", "System", "système"),
     // DAC queue
