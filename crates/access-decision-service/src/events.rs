@@ -102,6 +102,27 @@ pub async fn request_approved(
     emit_event(store, AdsEventType::RequestApproved, payload).await
 }
 
+/// An escalation moved the decision to a wider body. It belongs in the trail.
+///
+/// Approving and rejecting each wrote a stored event; escalating wrote only a decision
+/// row. So the audit log a committee hands an auditor showed nothing between a request
+/// arriving and its eventual resolution -- missing exactly the step where the decision
+/// changed hands, which is the first thing an auditor looks for.
+pub async fn request_escalated(
+    store: &AdsStore,
+    request: &AccessRequest,
+    actor: &str,
+) -> Result<AdsEvent, AdsError> {
+    let mut payload = BTreeMap::new();
+    payload.insert("request_id".to_string(), json!(request.id));
+    payload.insert("researcher_id".to_string(), json!(request.researcher_id));
+    payload.insert("dataset_id".to_string(), json!(request.dataset_id));
+    payload.insert("project_id".to_string(), json!(request.project_id));
+    payload.insert("actor".to_string(), json!(actor));
+    insert_dac_group(&mut payload, request.dac_group.as_deref());
+    emit_event(store, AdsEventType::RequestEscalated, payload).await
+}
+
 pub async fn request_rejected(
     store: &AdsStore,
     request: &AccessRequest,

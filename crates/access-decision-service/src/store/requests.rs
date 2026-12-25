@@ -298,6 +298,7 @@ impl AdsStore {
         request.status = AccessRequestStatus::Escalated;
         request.updated_at = Utc::now();
         self.update_request_status(&request).await?;
+        request_escalated(self, &request, actor).await?;
         Ok(request)
     }
 

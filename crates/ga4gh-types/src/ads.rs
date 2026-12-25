@@ -504,6 +504,8 @@ pub enum AdsEventType {
     RequestApproved,
     /// An access request was rejected.
     RequestRejected,
+    /// An access request was handed to a wider body to decide.
+    RequestEscalated,
 }
 
 /// Immutable audit event record.

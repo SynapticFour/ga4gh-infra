@@ -13,13 +13,14 @@ impl AdsStore {
 
     pub async fn insert_event(&self, event: &AdsEvent) -> Result<(), AdsError> {
         let payload = serde_json::to_string(&event.payload).map_err(map_db_err)?;
+        let event_type = event_type_str(&event.event_type)?;
         with_pool!(self, pool, {
             sqlx::query(
                 "INSERT INTO audit_events (id, event_type, payload, occurred_at)
                      VALUES ($1, $2, $3, $4)",
             )
             .bind(event.id.to_string())
-            .bind(event_type_str(&event.event_type))
+            .bind(event_type)
             .bind(&payload)
             .bind(event.occurred_at.timestamp())
             .execute(pool)
