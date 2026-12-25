@@ -169,6 +169,11 @@ pub(crate) const STRINGS: &[(&str, &str, &str)] = &[
     ("Rejected", "Abgelehnt", "Refusée"),
     ("Escalated", "Weitergeleitet", "Transmise"),
     ("✓ {} — no further action", "✓ {} – nichts weiter zu tun", "✓ {} — aucune autre action"),
+    (
+        "A reason is required to reject or escalate.",
+        "Für Ablehnen oder Eskalieren ist eine Begründung nötig.",
+        "Un motif est requis pour refuser ou transmettre.",
+    ),
     // What this committee decided last time on the same dataset.
     (
         "First decision on this dataset",
