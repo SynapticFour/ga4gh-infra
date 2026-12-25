@@ -88,7 +88,7 @@ async fn stack_admin_ui_approves_dac_request_via_htmx() {
             "researcher_id": subject,
             "dataset_id": ads_dataset_id,
             "project_id": project_id,
-            "justification": "Admin UI e2e DAC approval"
+            "justification": "Admin UI e2e: a DAC operator approves this request in the queue."
         }))
         .send()
         .await
