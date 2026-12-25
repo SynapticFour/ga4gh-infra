@@ -11,6 +11,7 @@ pub mod handlers;
 pub mod health;
 pub mod i18n;
 mod i18n_catalog;
+pub mod precedent;
 pub mod roles;
 pub mod session;
 pub mod state;

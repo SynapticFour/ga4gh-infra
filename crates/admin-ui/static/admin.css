@@ -218,6 +218,14 @@ tr.htmx-request .btn {
 .dac-actions form {
   margin-right: 0.35rem;
 }
+/* What this committee decided last time on the same dataset. Muted on surface: 5.64:1. */
+.dac-precedent {
+  margin: 0 0 0.35rem 0;
+}
+/* A split precedent is the one a reviewer must not miss. Warn on surface: 7.73:1. */
+.dac-precedent-split {
+  color: var(--warn);
+}
 .dac-actions label.note {
   display: block;
   margin-bottom: 0.15rem;
