@@ -469,7 +469,7 @@ components:
             type: string
     CreateAccessRequestBody:
       type: object
-      required: [researcher_id, dataset_id, project_id]
+      required: [researcher_id, dataset_id, project_id, justification]
       properties:
         researcher_id:
           type: string
@@ -481,6 +481,12 @@ components:
           format: uuid
         justification:
           type: string
+          minLength: 40
+          description: >-
+            Why this project needs this dataset. A data access committee cannot
+            decide on a request that does not state its purpose, and an incomplete
+            request is the obstacle DAC members name most often, so the service
+            refuses one that is empty or shorter than this.
     DacActionRequest:
       type: object
       properties:
