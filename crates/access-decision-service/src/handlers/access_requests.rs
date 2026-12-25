@@ -12,7 +12,12 @@ use crate::app::AppState;
 use crate::auth::RequireResearcher;
 use crate::duo::evaluate_request;
 use crate::error::AdsError;
-use ga4gh_types::DuoEvaluateRequest;
+use ga4gh_types::{DuoEvaluateRequest, DuoEvaluationResult};
+
+/// Shortest justification a committee can work with. Not a quality bar -- nothing can
+/// measure that -- but it stops the empty box and the single word, which is what the
+/// survey's 71% describes.
+const MIN_JUSTIFICATION_CHARS: usize = 40;
 
 #[instrument(skip(state, body))]
 pub async fn create_access_request(
@@ -23,6 +28,14 @@ pub async fn create_access_request(
     if body.researcher_id != caller.sub {
         return Err(AdsError::Forbidden);
     }
+
+    // A data access committee's most common bottleneck is a request it cannot answer.
+    // In a global survey of DAC members, 71% named missing or incomplete information in
+    // the request as their top obstacle -- ahead of verifying the researcher (34%) and
+    // the institution (23%), both of which a Passport answers for us already. Ours let a
+    // researcher submit no reason at all, because justification was Option<String>: the
+    // one field a committee cannot do without was the one field nobody had to fill in.
+    check_justification(body.justification.as_deref())?;
 
     let evaluation = evaluate_request(
         &state.store,
@@ -35,6 +48,15 @@ pub async fn create_access_request(
         },
     )
     .await?;
+
+    // The rules have already been applied at this point. Storing a request whose purpose
+    // the dataset's own terms forbid queues work that can only end in a refusal, and the
+    // researcher learns weeks later what the service could tell them now. Refusing here
+    // names the terms their project does not satisfy, so the next request is answerable.
+    // A committee keeps every decision that is theirs to make: this one was not.
+    if let Some(refusal) = refusal_for(&evaluation) {
+        return Err(refusal);
+    }
 
     let request = state
         .store
@@ -54,4 +76,110 @@ pub async fn get_access_request(
         return Err(AdsError::Forbidden);
     }
     Ok(Json(request))
+}
+
+/// Is this request one a committee can act on at all?
+fn check_justification(raw: Option<&str>) -> Result<(), AdsError> {
+    let justification = raw.unwrap_or("").trim();
+    if justification.chars().count() < MIN_JUSTIFICATION_CHARS {
+        return Err(AdsError::BadRequest(format!(
+            "justification is required and must say why this project needs this dataset \
+             (at least {MIN_JUSTIFICATION_CHARS} characters); a committee cannot decide \
+             on a request that does not state its purpose"
+        )));
+    }
+    Ok(())
+}
+
+/// The refusal for a request the dataset's own terms already forbid, naming the terms.
+fn refusal_for(evaluation: &DuoEvaluationResult) -> Option<AdsError> {
+    if evaluation.compatible {
+        return None;
+    }
+    let missing = evaluation
+        .missing_codes
+        .iter()
+        .map(|code| code.to_string())
+        .collect::<Vec<_>>();
+    let terms = if missing.is_empty() {
+        String::new()
+    } else {
+        format!(" The project does not satisfy: {}.", missing.join(", "))
+    };
+    Some(AdsError::BadRequest(format!(
+        "this dataset's data use terms do not permit this project's purpose.{terms} {}",
+        evaluation.reason
+    )))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ga4gh_types::DuoCode;
+
+    fn message(err: AdsError) -> String {
+        match err {
+            AdsError::BadRequest(message) => message,
+            other => panic!("expected a bad request, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_request_without_a_reason_is_refused() {
+        assert!(check_justification(None).is_err());
+        assert!(check_justification(Some("")).is_err());
+        assert!(check_justification(Some("   \n\t  ")).is_err());
+        assert!(check_justification(Some("research")).is_err());
+    }
+
+    #[test]
+    fn the_refusal_says_what_is_missing() {
+        let message = message(check_justification(None).unwrap_err());
+        assert!(message.contains("required"), "{message}");
+        assert!(
+            message.contains("why this project needs this dataset"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn a_reason_of_substance_passes() {
+        let reason = "We are replicating the 2024 cohort analysis of early-onset cardiomyopathy.";
+        assert!(reason.chars().count() >= MIN_JUSTIFICATION_CHARS);
+        assert!(check_justification(Some(reason)).is_ok());
+    }
+
+    #[test]
+    fn a_compatible_evaluation_is_not_refused() {
+        let evaluation = DuoEvaluationResult {
+            compatible: true,
+            score: 100,
+            auto_approvable: true,
+            reason: "compatible".into(),
+            matched_codes: vec![DuoCode::Gru],
+            missing_codes: vec![],
+            procedural_modifiers: vec![],
+        };
+        assert!(refusal_for(&evaluation).is_none());
+    }
+
+    #[test]
+    fn an_impossible_request_is_refused_and_names_the_terms() {
+        let evaluation = DuoEvaluationResult {
+            compatible: false,
+            score: 0,
+            auto_approvable: false,
+            reason: "project purpose is not permitted".into(),
+            matched_codes: vec![],
+            missing_codes: vec![DuoCode::Hmb, DuoCode::Ds],
+            procedural_modifiers: vec![],
+        };
+        let message = message(refusal_for(&evaluation).expect("must refuse"));
+        assert!(message.contains("HMB"), "{message}");
+        assert!(message.contains("DS"), "{message}");
+        assert!(
+            message.contains("project purpose is not permitted"),
+            "{message}"
+        );
+    }
 }

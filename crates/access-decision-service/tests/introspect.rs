@@ -146,6 +146,8 @@ impl Stack {
         let project = self.post("/projects", bearer, project).await;
         let request = json!({
             "researcher_id": SUB, "dataset_id": dataset["id"], "project_id": project["id"],
+            // The service refuses a request that states no purpose, so the fixture states one.
+            "justification": "Replicating the published cohort analysis on this dataset.",
         });
         let request = self.post("/access-requests", bearer, request).await;
         let id = request["id"].as_str().expect("request id");
