@@ -127,7 +127,7 @@ Content-Type: application/json
 }
 ```
 
-4. ADS evaluates DUO compatibility and either auto-approves (when configured) or leaves the request **pending**.
+4. ADS evaluates DUO compatibility and either auto-approves (when configured) or leaves the request **pending**. A missing modifier such as `NPU` also leaves it pending. ADS answers **400** and stores nothing if `justification` has fewer than 40 characters, the project has no DUO codes, or the project does not satisfy a DUO permission of the dataset.
 5. DAC operators review pending items in **admin-ui** (`/dac`) or via ADS DAC API (`POST /ads/v1/dac/requests/{id}/approve` with `X-API-Key`).
 6. On approval, ADS creates a **grant** and emits audit events; visas are refreshed on the researcher's next broker login.
 

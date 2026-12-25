@@ -179,6 +179,10 @@ paths:
       responses:
         "200":
           description: Created access request (may be auto-approved)
+        "400":
+          description: >-
+            Not stored. The justification is too short, the project has no DUO codes,
+            or it does not satisfy a DUO permission of the dataset.
   /access-requests/{id}:
     get:
       summary: Get access request
