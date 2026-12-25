@@ -1,18 +1,104 @@
-/* GA4GH admin-ui — minimal ops dashboard styling */
+/* GA4GH admin-ui — minimal ops dashboard styling.
+ *
+ * The palette is the Synaptic Four design system's console theme: the same dark this
+ * organisation's other interfaces use, so that someone who meets two of them recognises
+ * the second. It stays dark -- the Ferrum UI is dark by default too, so dark was never
+ * the difference. The difference was that this was a *different* dark, with a blue accent
+ * and the system typeface.
+ *
+ * Every pair below is measured against both grounds in
+ * crates/admin-ui/src/palette.rs, which fails the build rather than letting a value drift.
+ * The weakest text pair went from 4.68:1 to 5.24:1 in the swap; nothing got worse.
+ *
+ * ok/warn/err keep their names. They mean severity here, which is not what the design
+ * system's live/planned/evidence triad means -- that one is about how far a claim stands
+ * behind itself. Only the hues are taken from the brand, so the colours rhyme across
+ * products without a borrowed word meaning the wrong thing.
+ */
+
+/* Served by the product itself: these interfaces run inside institutions whose networks
+ * do not reach a font host, and a page that silently falls back silently stops being the
+ * brand. SIL Open Font License 1.1; the text sits beside the files in static/fonts. */
+@font-face {
+  font-family: 'Instrument Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/static/fonts/instrument-sans-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Instrument Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/static/fonts/instrument-sans-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+1E00-1E9F, U+20A0-20AB, U+20AD-20C0, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Instrument Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/static/fonts/instrument-sans-latin-600-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Instrument Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/static/fonts/instrument-sans-latin-ext-600-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+1E00-1E9F, U+20A0-20AB, U+20AD-20C0, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/static/fonts/jetbrains-mono-latin-400-normal.woff2') format('woff2');
+}
+
 :root {
-  --bg: #0f1419;
-  --surface: #1a2332;
-  --border: #2d3a4d;
-  --text: #e7ecf3;
-  --muted: #8b9cb3;
-  --accent: #3d8bfd;
-  --ok: #3dd68c;
-  --warn: #f5a524;
-  --err: #f2555a;
-  --font: system-ui, -apple-system, Segoe UI, sans-serif;
+  --bg: #111318;
+  --surface: #171a21;
+  --border: #303540;
+  --text: #f3f5f7;
+  --muted: #808ea3;
+  --accent: #4fc1b8;
+  --ok: #86efac;
+  --warn: #fdba74;
+  --err: #fca5a5;
+  --focus-ring: #4fc1b8;
+  --font: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 * { box-sizing: border-box; }
+
+/* Anything a machine produced or will read: identifiers, paths, service names, checksums.
+ * The distinction carries meaning -- an id set in the body face reads like prose and
+ * invites retyping; set in mono it reads like a value to copy. */
+code,
+pre,
+.code-block,
+.mono {
+  font-family: var(--font-mono);
+}
+
+/* There was no focus style here at all, so where the keyboard was depended on whatever
+ * the browser drew. Defined and measured now: the ring reads 8.54:1 on the page and
+ * 8.00:1 on a panel, against the 3:1 a focus indicator needs. */
+:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
 body {
   margin: 0;
   font-family: var(--font);
