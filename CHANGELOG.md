@@ -4,6 +4,29 @@ Identity-plane hardening for institute production. From `ga4gh-infra-v0.2.13` th
 
 ## [Unreleased]
 
+### Added
+- **Show a reviewer what this committee decided here before.** A queue row names how
+  often this dataset was approved and how often refused, says so when it is the first
+  request for it, and marks a dataset the committee has split on. A reviewer deciding
+  the same question for the fourth time should not have to remember the first three.
+- **An escalation leaves a trail.** `dac_escalate` writes a `RequestEscalated` audit
+  event; it was the one state change in the queue that left no record. Writing it also
+  turned up that `event_type_str` returned `"unknown"` for an unmapped type, which was
+  then stored under a name `parse_event_type` refuses -- an event written and
+  unreadable. It is fallible now, and a test round-trips every type through the store.
+
+### Changed
+- **The admin UI is the same dark as everything else.** Its palette was its own; it is
+  the console theme the other interfaces use, with Instrument Sans and JetBrains Mono
+  served locally and a `:focus-visible` style, of which there had been none at all.
+  The weakest text pair went from 4.68:1 to 5.24:1.
+
+### Fixed
+- **The reason is asked for in the field, not in a dialog.** Approving or refusing with
+  an empty reason raised a browser `alert()`; it is an inline note on the row now. The
+  no-script form also submitted the literal reason "approved via form" -- a sentence no
+  reviewer wrote, recorded as if they had.
+
 - **The DAC queue names the DUO codes a project lacks.** A request that only lacked a modifier was shown as "Incompatible — score 100/100". It now reads "For the committee — missing: NPU". If the purpose itself is not permitted, the queue says that and names the codes.
 
 - **Breaking: ADS refuses access requests it cannot pass on** (#75). `POST /access-requests` answers 400 and stores nothing in three cases: `justification` is missing or shorter than 40 characters (it was optional before); the project has no DUO codes; or the project does not satisfy a DUO permission of the dataset, such as `HMB`. The message says what is missing. A request that only lacks a modifier, such as `NPU` or `IRB`, is stored as pending for the committee, as before. **Check before upgrading** that your clients send a justification and that projects carry their DUO codes.
