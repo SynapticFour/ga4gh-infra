@@ -212,6 +212,16 @@ pub(crate) const STRINGS: &[(&str, &str, &str)] = &[
     ),
     ("Compatible — score {}/100", "Passt – {}/100 Punkte", "Compatible — score {}/100"),
     ("Incompatible — score {}/100", "Passt nicht – {}/100 Punkte", "Incompatible — score {}/100"),
+    (
+        "For the committee — missing: {}",
+        "Vom Komitee zu prüfen – es fehlt: {}",
+        "À examiner par le comité — manque : {}",
+    ),
+    (
+        "Purpose not permitted — missing: {}",
+        "Zweck nicht erlaubt – es fehlt: {}",
+        "Finalité non autorisée — manque : {}",
+    ),
     ("Not evaluated", "Nicht geprüft", "Non évaluée"),
     ("From submission-time DUO evaluation", "DUO-Prüfung beim Einreichen", "Évaluation DUO au dépôt"),
     ("Comment", "Kommentar", "Commentaire"),

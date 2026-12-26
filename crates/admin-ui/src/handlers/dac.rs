@@ -7,7 +7,8 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{Html, Response};
 use axum::Form;
 use ga4gh_types::{
-    AccessRequest, AccessRequestStatus, Dataset, DuoEvaluationResult, ResearchProject,
+    is_permission, AccessRequest, AccessRequestStatus, Dataset, DuoEvaluationResult,
+    ResearchProject,
 };
 use serde::Deserialize;
 use uuid::Uuid;
@@ -72,7 +73,24 @@ fn status_label(status: AccessRequestStatus) -> &'static str {
 fn duo_display(eval: Option<&DuoEvaluationResult>) -> (String, bool) {
     match eval {
         Some(e) if e.compatible => (format!("Compatible — score {}/100", e.score), true),
-        Some(e) => (format!("Incompatible — score {}/100", e.score), false),
+        Some(e) if e.missing_codes.is_empty() => {
+            (format!("Incompatible — score {}/100", e.score), false)
+        }
+        // The score only counts permissions, so a request that lacks a modifier has 100.
+        // Name the codes instead: they are what the committee has to judge.
+        Some(e) => {
+            let missing = e
+                .missing_codes
+                .iter()
+                .map(|code| code.to_string())
+                .collect::<Vec<_>>()
+                .join(", ");
+            if e.missing_codes.iter().any(|code| is_permission(*code)) {
+                (format!("Purpose not permitted — missing: {missing}"), false)
+            } else {
+                (format!("For the committee — missing: {missing}"), false)
+            }
+        }
         None => ("Not evaluated".into(), false),
     }
 }
@@ -367,6 +385,26 @@ mod tests {
             precedent_split: false,
             precedent_first: true,
         }
+    }
+
+    #[test]
+    fn the_queue_names_missing_codes() {
+        use ga4gh_types::{evaluate_duo_codes, DuoCode};
+        let show = |dataset: &[DuoCode]| {
+            super::duo_display(Some(&evaluate_duo_codes(dataset, &[DuoCode::Gru], 100)))
+        };
+        assert_eq!(
+            show(&[DuoCode::Gru, DuoCode::Npu, DuoCode::Irb]),
+            ("For the committee — missing: NPU, IRB".to_string(), false)
+        );
+        assert_eq!(
+            show(&[DuoCode::Hmb]),
+            ("Purpose not permitted — missing: HMB".to_string(), false)
+        );
+        assert_eq!(
+            show(&[DuoCode::Gru]),
+            ("Compatible — score 100/100".to_string(), true)
+        );
     }
 
     #[test]
