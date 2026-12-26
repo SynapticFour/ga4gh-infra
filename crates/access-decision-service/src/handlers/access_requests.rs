@@ -12,7 +12,7 @@ use crate::app::AppState;
 use crate::auth::RequireResearcher;
 use crate::duo::evaluate_request;
 use crate::error::AdsError;
-use ga4gh_types::{DuoEvaluateRequest, DuoEvaluationResult};
+use ga4gh_types::{is_permission, DuoCode, DuoEvaluateRequest, DuoEvaluationResult};
 
 /// Shortest justification a committee can work with. Not a quality bar -- nothing can
 /// measure that -- but it stops the empty box and the single word, which is what the
@@ -37,6 +37,9 @@ pub async fn create_access_request(
     // one field a committee cannot do without was the one field nobody had to fill in.
     check_justification(body.justification.as_deref())?;
 
+    let project = state.store.get_project(body.project_id).await?;
+    check_project_codes(&project.duo_codes)?;
+
     let evaluation = evaluate_request(
         &state.store,
         &DuoEvaluateRequest {
@@ -53,7 +56,8 @@ pub async fn create_access_request(
     // the dataset's own terms forbid queues work that can only end in a refusal, and the
     // researcher learns weeks later what the service could tell them now. Refusing here
     // names the terms their project does not satisfy, so the next request is answerable.
-    // A committee keeps every decision that is theirs to make: this one was not.
+    // A committee keeps every decision that is theirs to make: this one was not. A missing
+    // modifier (NPU, IRB, ...) is theirs, so such a request is stored and stays pending.
     if let Some(refusal) = refusal_for(&evaluation) {
         return Err(refusal);
     }
@@ -91,24 +95,35 @@ fn check_justification(raw: Option<&str>) -> Result<(), AdsError> {
     Ok(())
 }
 
-/// The refusal for a request the dataset's own terms already forbid, naming the terms.
-fn refusal_for(evaluation: &DuoEvaluationResult) -> Option<AdsError> {
-    if evaluation.compatible {
-        return None;
+/// A project that declares no intended use cannot be compared with any dataset.
+fn check_project_codes(codes: &[DuoCode]) -> Result<(), AdsError> {
+    if codes.is_empty() {
+        return Err(AdsError::BadRequest(
+            "this project declares no intended use; add its DUO codes (for example HMB) \
+             and submit the request again"
+                .to_string(),
+        ));
     }
-    let missing = evaluation
+    Ok(())
+}
+
+/// The refusal for a request whose purpose the dataset's own terms already forbid, naming
+/// the terms. Only an unsatisfied permission is refused. Unsatisfied modifiers are recorded
+/// in the evaluation and left to the committee.
+fn refusal_for(evaluation: &DuoEvaluationResult) -> Option<AdsError> {
+    let unsatisfied = evaluation
         .missing_codes
         .iter()
+        .filter(|code| is_permission(**code))
         .map(|code| code.to_string())
         .collect::<Vec<_>>();
-    let terms = if missing.is_empty() {
-        String::new()
-    } else {
-        format!(" The project does not satisfy: {}.", missing.join(", "))
-    };
+    if unsatisfied.is_empty() {
+        return None;
+    }
     Some(AdsError::BadRequest(format!(
-        "this dataset's data use terms do not permit this project's purpose.{terms} {}",
-        evaluation.reason
+        "this dataset's data use terms do not permit this project's purpose. \
+         The project does not satisfy: {}.",
+        unsatisfied.join(", ")
     )))
 }
 
@@ -177,9 +192,34 @@ mod tests {
         let message = message(refusal_for(&evaluation).expect("must refuse"));
         assert!(message.contains("HMB"), "{message}");
         assert!(message.contains("DS"), "{message}");
-        assert!(
-            message.contains("project purpose is not permitted"),
-            "{message}"
+    }
+
+    #[test]
+    fn a_missing_modifier_is_left_to_the_committee() {
+        let evaluation = ga4gh_types::evaluate_duo_codes(
+            &[DuoCode::Gru, DuoCode::Npu, DuoCode::Irb],
+            &[DuoCode::Hmb],
+            100,
         );
+        assert!(refusal_for(&evaluation).is_none());
+        // Stored as pending: never approved without the committee.
+        assert!(!evaluation.auto_approvable);
+        assert_eq!(evaluation.missing_codes, vec![DuoCode::Npu, DuoCode::Irb]);
+    }
+
+    #[test]
+    fn a_forbidden_purpose_is_refused_and_only_permissions_are_named() {
+        let evaluation =
+            ga4gh_types::evaluate_duo_codes(&[DuoCode::Hmb, DuoCode::Npu], &[DuoCode::Gru], 100);
+        let message = message(refusal_for(&evaluation).expect("must refuse"));
+        assert!(message.contains("HMB"), "{message}");
+        assert!(!message.contains("NPU"), "{message}");
+    }
+
+    #[test]
+    fn a_project_without_codes_is_told_what_to_add() {
+        let message = message(check_project_codes(&[]).unwrap_err());
+        assert!(message.contains("DUO codes"), "{message}");
+        assert!(check_project_codes(&[DuoCode::Hmb]).is_ok());
     }
 }
