@@ -4,6 +4,8 @@ Identity-plane hardening for institute production. From `ga4gh-infra-v0.2.13` th
 
 ## [Unreleased]
 
+## [0.2.18] - 2026-12-26
+
 ### Added
 - **Show a reviewer what this committee decided here before.** A queue row names how
   often this dataset was approved and how often refused, says so when it is the first
