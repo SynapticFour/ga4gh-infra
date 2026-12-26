@@ -156,20 +156,98 @@ pub async fn check_openapi(app: &Router, registered: Option<&[String]>) -> Resul
                 ));
             }
         }
+        // And the other way round. Without this, a route can ship undocumented for as
+        // long as nobody notices: clients built from the document never learn it
+        // exists, and the document looks complete, because nothing is missing from it
+        // that it claims to have. That is the failure this check exists to prevent.
+        //
+        // Scope is the document's own base URL. A service may register routes outside
+        // it -- /health and /service-info sit at the root while the API lives under
+        // /ads/v1 -- and a document based at /ads/v1 has no way to describe those, so
+        // requiring it would be asking for something unexpressible. /openapi.json and
+        // /docs are the document's own plumbing and describe themselves.
         let server = server_path(&document);
+        let base = server.trim_end_matches('/');
+        // All of them, not the first: reporting one at a time turns documenting a
+        // service into as many build-and-run cycles as it has gaps.
+        let undocumented: Vec<&String> = registered_set
+            .iter()
+            .filter(|path| path.as_str() != "/openapi.json" && path.as_str() != "/docs")
+            .filter(|path| {
+                base.is_empty() || path.starts_with(&format!("{base}/")) || *path == base
+            })
+            .filter(|path| !documented.contains(*path))
+            .collect();
+        if !undocumented.is_empty() {
+            let names: Vec<&str> = undocumented.iter().map(|p| p.as_str()).collect();
+            return Err(format!(
+                "{} registered but not in the document: {}",
+                undocumented.len(),
+                names.join(", ")
+            ));
+        }
         if (server.is_empty() || server == "/")
             && registered_set.contains("/service-info")
             && !documented.contains("/service-info")
         {
             return Err("service-info is registered but not documented".to_string());
         }
-        assert_routes_exist(app, registered).await?;
+        let answered = allowed_methods(app, registered).await?;
+        let mut wrong: Vec<String> = Vec::new();
+        for (path, methods) in &answered {
+            if path == "/openapi.json" || path == "/docs" || methods.is_empty() {
+                continue;
+            }
+            let Some(entry) = document
+                .get("paths")
+                .and_then(Value::as_object)
+                .and_then(|paths| {
+                    paths
+                        .iter()
+                        .find(|(key, _)| canonical_template(&join_server(&server, key)) == *path)
+                })
+                .and_then(|(_, entry)| entry.as_object())
+            else {
+                continue; // paths outside the document's base are out of its scope
+            };
+            let described: BTreeSet<String> = entry
+                .keys()
+                .map(|key| key.to_ascii_lowercase())
+                .filter(|key| matches!(key.as_str(), "get" | "put" | "post" | "delete" | "patch"))
+                .collect();
+            let missing: Vec<&str> = methods.difference(&described).map(String::as_str).collect();
+            if !missing.is_empty() {
+                wrong.push(format!(
+                    "{path} answers {} but the document does not describe {}",
+                    methods.iter().cloned().collect::<Vec<_>>().join("/"),
+                    missing.join("/")
+                ));
+            }
+        }
+        if !wrong.is_empty() {
+            return Err(wrong.join("; "));
+        }
     }
     Ok(document)
 }
 
 /// Unknown-method probe. A missing route is 404. A registered route is 405.
 pub async fn assert_routes_exist(app: &Router, paths: &[String]) -> Result<(), String> {
+    allowed_methods(app, paths).await.map(|_| ())
+}
+
+/// The methods each path answers, read from the `Allow` header of a 405.
+///
+/// A path can be documented and still be wrong about what it does: /permission-mappings
+/// listed only `post` while the router answered `get` too, so a reader of the document
+/// had no way to know the collection could be read at all. Axum names the methods it
+/// accepts in `Allow` when it refuses one, which makes the truth readable without
+/// teaching the router to describe itself.
+pub async fn allowed_methods(
+    app: &Router,
+    paths: &[String],
+) -> Result<std::collections::BTreeMap<String, BTreeSet<String>>, String> {
+    let mut out = std::collections::BTreeMap::new();
     for path in paths {
         let uri = concrete_path(path);
         let response = app
@@ -197,8 +275,18 @@ pub async fn assert_routes_exist(app: &Router, paths: &[String]) -> Result<(), S
                 response.status()
             ));
         }
+        let allow = response
+            .headers()
+            .get(header::ALLOW)
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or_default()
+            .split(',')
+            .map(|method| method.trim().to_ascii_lowercase())
+            .filter(|method| !method.is_empty() && method != "head" && method != "options")
+            .collect::<BTreeSet<String>>();
+        out.insert(canonical_template(path), allow);
     }
-    Ok(())
+    Ok(out)
 }
 
 async fn read_openapi(app: &Router) -> Result<Value, String> {
