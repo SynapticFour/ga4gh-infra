@@ -4,6 +4,8 @@ Identity-plane hardening for institute production. From `ga4gh-infra-v0.2.13` th
 
 ## [Unreleased]
 
+- **The DAC queue names the DUO codes a project lacks.** A request that only lacked a modifier was shown as "Incompatible — score 100/100". It now reads "For the committee — missing: NPU". If the purpose itself is not permitted, the queue says that and names the codes.
+
 - **Breaking: ADS refuses access requests it cannot pass on** (#75). `POST /access-requests` answers 400 and stores nothing in three cases: `justification` is missing or shorter than 40 characters (it was optional before); the project has no DUO codes; or the project does not satisfy a DUO permission of the dataset, such as `HMB`. The message says what is missing. A request that only lacks a modifier, such as `NPU` or `IRB`, is stored as pending for the committee, as before. **Check before upgrading** that your clients send a justification and that projects carry their DUO codes.
 
 - **A node can run its own ADS.** `config/ads.node.example.toml` and `docker/docker-compose.node-ads.example.yml` deploy the Access Decision Service by itself on SQLite -- no Postgres, no broker, no admin-ui -- for an institute that holds its own data and wants the decisions about it to be its own. Measured at 23 MB resident. `tests/node_profile.rs` loads the example file the documentation points at, so a drifted example fails in CI rather than at the institute. Signed visas stay unavailable without a `[visa_registry]`, and the profile says so instead of failing obscurely. See docs/deployment-scenarios.md.

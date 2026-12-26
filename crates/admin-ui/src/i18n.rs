@@ -539,4 +539,16 @@ mod tests {
         }
         texts
     }
+
+    #[test]
+    fn missing_duo_codes_are_translated_around_the_codes() {
+        assert_eq!(
+            translate_text("For the committee — missing: NPU, IRB", Lang::De).as_deref(),
+            Some("Vom Komitee zu prüfen – es fehlt: NPU, IRB")
+        );
+        assert_eq!(
+            translate_text("Purpose not permitted — missing: HMB", Lang::Fr).as_deref(),
+            Some("Finalité non autorisée — manque : HMB")
+        );
+    }
 }
