@@ -84,6 +84,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/ResearcherVisasResponse"
   /datasets:
+    get:
+      summary: List datasets
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Datasets known to this service
     post:
       summary: Register a dataset
       security:
@@ -102,6 +109,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/Dataset"
   /datasets/{id}:
+    put:
+      summary: Update a dataset
+      security:
+        - dacApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDatasetRequest"
+      responses:
+        "200":
+          description: The updated dataset
     get:
       summary: Get dataset by id
       parameters:
@@ -119,6 +139,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/Dataset"
   /projects:
+    get:
+      summary: List research projects
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Research projects
     post:
       summary: Register a research project
       security:
@@ -133,6 +160,19 @@ paths:
         "200":
           description: Created project
   /projects/{id}:
+    put:
+      summary: Update a research project
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProjectRequest"
+      responses:
+        "200":
+          description: The updated project
     get:
       summary: Get research project
       security:
@@ -319,6 +359,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/IntrospectResponse"
   /permission-sources:
+    get:
+      summary: List permission sources
+      security:
+        - dacApiKey: []
+      responses:
+        "200":
+          description: Sources of claims this service trusts
     post:
       summary: Register institutional OIDC permission source
       security:
@@ -327,6 +374,13 @@ paths:
         "200":
           description: Permission source
   /permission-mappings:
+    get:
+      summary: List permission mappings
+      security:
+        - dacApiKey: []
+      responses:
+        "200":
+          description: Claim-to-grant mappings
     post:
       summary: Map OIDC claim value to dataset grant
       security:
@@ -334,6 +388,85 @@ paths:
       responses:
         "200":
           description: Permission mapping
+  /catalog/datasets:
+    get:
+      summary: Browse the dataset catalogue
+      description: |
+        Open to anyone. A caller who presents a researcher token also sees the datasets
+        their institute has registered; without one, only the public entries.
+      parameters:
+        - name: resource_type
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Catalogue entries
+  /me/projects:
+    get:
+      summary: Projects of the calling researcher
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Projects this researcher belongs to
+  /me/access-requests:
+    get:
+      summary: Access requests of the calling researcher
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Access requests this researcher has filed
+  /me/grants:
+    get:
+      summary: Grants held by the calling researcher
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Grants issued to this researcher
+  /audit/events:
+    get:
+      summary: Read the audit trail
+      description: |
+        For DAC operators. A scoped operator sees their own group's events only.
+      security:
+        - dacApiKey: []
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Clamped to between 1 and 500.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+        - name: dac_group
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Audit events, newest first
+  /permission-mappings/{id}:
+    delete:
+      summary: Remove a permission mapping
+      security:
+        - dacApiKey: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Removed
 components:
   securitySchemes:
     bearerAuth:
