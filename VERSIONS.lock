@@ -4,8 +4,8 @@
 # version matches the stack tag — see docs/IDENTITY.md and docs/versioning.md.
 # Suite 2026.12 (synapticfour-business product/suite/suite-manifest.toml).
 
-FERRUM_REF=v0.5.10
-FERRUM_SHA=6706c7b04e7d8d67077adba9fb2e5b20b86fc185
+FERRUM_REF=v0.5.17
+FERRUM_SHA=475136276db2d6e158dd78706e147d4147a043eb
 # Canonical suite HelixTest tag (Ferrum VERSIONS.lock).
 HELIXTEST_REF=v0.2.3
 HELIXTEST_SHA=1937fb90d3560c22438d2bcfb43c62e26a9fd2f9
