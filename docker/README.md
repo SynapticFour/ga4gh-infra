@@ -21,7 +21,7 @@ Images use a multi-stage build (`rust:1.100.0-bookworm` → `debian:bookworm-sli
 Example manual build:
 
 ```bash
-docker build -f docker/Dockerfile.broker -t ghcr.io/<org>/aai-broker:0.2.17 .
+docker build -f docker/Dockerfile.broker -t ghcr.io/<org>/aai-broker:0.2.19 .
 ```
 
 ## Compose stacks
@@ -64,12 +64,12 @@ docker compose -f docker/docker-compose.sqlite.yml --env-file docker/.env.exampl
 
 ### Version pins (`.env`)
 
-Image tags follow the **stack** git tag. The current tag is `ga4gh-infra-v0.2.17`, which publishes `:0.2.17`. From `0.2.13` the crate `version` is the same number, so service-info matches the image.
+Image tags follow the **stack** git tag. The current tag is `ga4gh-infra-v0.2.19`, which publishes `:0.2.19`. From `0.2.13` the crate `version` is the same number, so service-info matches the image -- except for v0.2.18 and the first cut of v0.2.19, where the crates were left at 0.2.19 and every service-info said so. scripts/check-crate-version-matches-tag.sh now refuses that.
 
 ```env
 GA4GH_IMAGE_PREFIX=ghcr.io/synapticfour
-AAI_BROKER_VERSION=0.2.17
-VISA_REGISTRY_VERSION=0.2.17
+AAI_BROKER_VERSION=0.2.19
+VISA_REGISTRY_VERSION=0.2.19
 # ...
 ```
 

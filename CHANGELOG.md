@@ -4,6 +4,22 @@ Identity-plane hardening for institute production. From `ga4gh-infra-v0.2.13` th
 
 ## [Unreleased]
 
+## [ga4gh-infra-v0.2.19] - 2026-12-30
+
+Image tags are `:0.2.19`. Crate `version` is `0.2.19`.
+
+### Fixed
+
+- **The crates say the release they are.** `ga4gh-infra-v0.2.18` and the first cut of
+  `ga4gh-infra-v0.2.19` both shipped crates at `0.2.17`. Every service answers
+  `CARGO_PKG_VERSION` in its GA4GH `service-info`, so the published `:0.2.18` images
+  have been telling callers `0.2.17` since 2026-12-27, against this repository's own
+  promise that from `0.2.13` the crate version matches the stack tag. All sixteen
+  crates are now `0.2.19`, and `scripts/check-crate-version-matches-tag.sh` refuses a
+  tag that disagrees -- and, with no tag to compare against, still refuses crates that
+  disagree with each other, since "nothing to compare, so pass" is how this survived
+  two releases.
+
 ## [0.2.18] - 2026-12-26
 
 ### Added
