@@ -8,7 +8,7 @@ Factual snapshot of this repository. Not a sales brief. Not legal advice.
 
 One maintainer organisation. **No** independent third-party security audit ([limitations.md](limitations.md)). Not GA4GH certification.
 
-Crate versions in this workspace are **0.2.17**. Git tag `ga4gh-infra-v0.2.17` is on this default branch. Through `0.2.12` the crates stayed at 0.1.0 while the image tag moved.
+The crate version is the stack tag; the current one is in [`crates/aai-broker/Cargo.toml`](../crates/aai-broker/Cargo.toml), and a release whose tag disagrees with it is refused. Through `0.2.12` the crates stayed at 0.1.0 while the image tag moved.
 
 ## License
 
