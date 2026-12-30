@@ -34,6 +34,12 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
       owner: ${{ steps.plan.outputs.owner }}
     steps:
+      - uses: actions/checkout@v4
+      # Before any image is built: every service answers its crate version in service-info,
+      # and v0.2.18 was published with crates that still said 0.2.17.
+      - name: The crates carry the version of the stack tag
+        if: startsWith(github.ref_name, 'ga4gh-infra-v')
+        run: bash scripts/check-crate-version-matches-tag.sh "${GITHUB_REF_NAME}"
       - id: plan
         run: |
           tag="${GITHUB_REF_NAME}"
