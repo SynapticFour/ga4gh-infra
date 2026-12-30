@@ -57,21 +57,21 @@ Two tag families exist:
 ga4gh-types-v0.1.0
 ga4gh-clearinghouse-v0.2.0
 aai-broker-v0.3.0
-ga4gh-infra-v0.2.13          # current stack: all service images :0.2.13
+ga4gh-infra-v0.2.19          # a stack: all service images :0.2.19
 ```
 
-**From `ga4gh-infra-v0.2.13` the crate `version` is the stack tag.** Service-info reports `CARGO_PKG_VERSION`, so a crate left at `0.1.0` made the running broker say `0.1.0` while the image was `0.2.12`. Releases through `0.2.12` kept that split. `ga4gh-types` and `ga4gh-clearinghouse` are not published on crates.io; their `version` moved with the stack in `0.2.13`.
+**From `ga4gh-infra-v0.2.13` the crate `version` is the stack tag.** Service-info reports `CARGO_PKG_VERSION`, so a crate left at `0.1.0` made the running broker say `0.1.0` while the image was `0.2.12`. Releases through `0.2.12` kept that split. `ga4gh-types` and `ga4gh-clearinghouse` are not published on crates.io; their `version` moved with the stack in `0.2.13`. The `0.2.18` images are an exception: they report `0.2.17`.
 
 Tag names for crate releases are configured via `[package.metadata.release]` (see [`release.toml`](../release.toml)).
 
 ## Docker image tags
 
-A **stack** tag `ga4gh-infra-v0.2.13` publishes every Compose service at `:0.2.13` (see `.github/workflows/docker-release.yml`). `docker/.env.example` moves to that tag once the image digest exists.
+A **stack** tag such as `ga4gh-infra-v0.2.19` publishes every Compose service at `:0.2.19` (see `.github/workflows/docker-release.yml`). `docker/.env.example` moves to that tag once the image digest exists.
 
 ```text
-ghcr.io/<org>/aai-broker:0.2.13
-ghcr.io/<org>/visa-registry:0.2.13
-ghcr.io/<org>/ga4gh-infra:0.2.13
+ghcr.io/<org>/aai-broker:0.2.19
+ghcr.io/<org>/visa-registry:0.2.19
+ghcr.io/<org>/ga4gh-infra:0.2.19
 ```
 
 `make up` **builds locally** and applies the same tags; GHCR is optional. Per-crate tags still exist for mixed-version stacks (`AAI_BROKER_VERSION=0.3.0` next to `VISA_REGISTRY_VERSION=0.2.2`).
@@ -126,7 +126,7 @@ Test-only crates (`ga4gh-e2e`, `mock-idp`) set `release = false` and are skipped
 Path dependencies in the root `Cargo.toml` include a semver version for packaging:
 
 ```toml
-ga4gh-types = { path = "crates/ga4gh-types", version = "0.2.13" }
+ga4gh-types = { path = "crates/ga4gh-types", version = "0.2.19" }
 ```
 
 When a library crate releases, downstream workspace crates should update their dependency version constraints to match (automated by `cargo release` for dependents when configured).
