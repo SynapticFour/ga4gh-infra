@@ -19,7 +19,21 @@ permissions:
   contents: write
 
 jobs:
+  version:
+    name: The crates carry the version of the tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ github.event.inputs.release_tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.release_tag || github.ref }}
+      - run: bash scripts/check-crate-version-matches-tag.sh "${TAG}"
+
   build:
+    needs: version
     name: ${{ matrix.target }}
     runs-on: ${{ matrix.os }}
     strategy:
