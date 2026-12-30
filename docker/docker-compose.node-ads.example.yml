@@ -18,7 +18,7 @@
 
 services:
   access-decision-service:
-    image: ${GA4GH_IMAGE_PREFIX:-ghcr.io/synapticfour}/access-decision-service:${ACCESS_DECISION_SERVICE_VERSION:-0.2.17}
+    image: ${GA4GH_IMAGE_PREFIX:-ghcr.io/synapticfour}/access-decision-service:${ACCESS_DECISION_SERVICE_VERSION:-0.2.19}
     command: ["/config/access-decision-service.toml"]
     environment:
       ADS_DAC_API_KEY: ${ADS_DAC_API_KEY:?set ADS_DAC_API_KEY}
