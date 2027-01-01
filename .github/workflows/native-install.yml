@@ -1,0 +1,57 @@
+# The installation without Docker, as in docs/GETTING-STARTED.md, on an empty machine:
+# install, start, sign in. With the newest published program and this commit's scripts.
+name: Native install
+
+on:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 5 * * 6"
+
+permissions:
+  contents: read
+
+env:
+  GA4GH_INFRA_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install (Linux, macOS)
+        if: runner.os != 'Windows'
+        run: cat scripts/install.sh | bash
+      - name: Start and sign in (Linux, macOS)
+        if: runner.os != 'Windows'
+        run: |
+          source ~/.config/ga4gh-infra/env
+          ~/.local/bin/ga4gh-infra all-in-one --africa --config ~/.config/ga4gh-infra/all-in-one.toml > node.log 2>&1 &
+          for _ in $(seq 1 30); do curl -fsS http://localhost:8180/service-info >/dev/null 2>&1 && break; sleep 1; done
+          curl -fsSL -c jar -b jar http://localhost:8180/login | tee page.txt | tail -c 300
+          grep -q "Authentication successful" page.txt
+          for p in 8181 8182 8183 8190; do curl -fsS "http://localhost:$p/service-info" >/dev/null; done
+          [ "$(ls -l ~/.config/ga4gh-infra/env | cut -c5-10)" = "------" ]
+      - name: Install, start and sign in (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          Get-Content scripts/install.ps1 -Raw | Invoke-Expression
+          . "$HOME\.config\ga4gh-infra\env.ps1"
+          Start-Process -FilePath "$env:LOCALAPPDATA\Programs\ga4gh-infra\ga4gh-infra.exe" `
+            -ArgumentList "all-in-one", "--africa", "--config", "$HOME\.config\ga4gh-infra\all-in-one.toml" `
+            -RedirectStandardOutput node.log -RedirectStandardError node.err -NoNewWindow
+          Start-Sleep 15
+          $page = curl.exe -fsSL -c jar -b jar http://localhost:8180/login | Out-String
+          Write-Host $page
+          if ($page -notmatch "Authentication successful") { Get-Content node.log, node.err; exit 1 }
+      - name: Log
+        if: failure()
+        shell: bash
+        run: cat node.log node.err 2>/dev/null | tail -40

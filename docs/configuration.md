@@ -306,7 +306,7 @@ Nested sections mirror standalone configs:
 - `[service_registry]`
 - `[access_decision_service]`
 
-Native install template: [`config/all-in-one.native.toml.example`](../config/all-in-one.native.toml.example) (SQLite visas, `{{CONFIG_DIR}}` placeholders).
+Written by the installers: [`config/all-in-one.africa.toml.example`](../config/all-in-one.africa.toml.example) (SQLite, built-in demo identity provider, started with `--africa`). For an identity provider of your own without `--africa`: [`config/all-in-one.native.toml.example`](../config/all-in-one.native.toml.example). `{{CONFIG_DIR}}` stands for the absolute path of the configuration folder.
 
 Environment template: [`config/env.native.example`](../config/env.native.example).
 

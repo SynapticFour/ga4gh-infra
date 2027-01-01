@@ -85,7 +85,7 @@ See [admin-ui/overview.md](admin-ui/overview.md) for roles and pages.
 ### Linux / macOS
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/SynapticFour/ga4gh-infra/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/SynapticFour/ga4gh-infra/main/scripts/install.sh | bash
 ```
 
 ### Windows
@@ -97,18 +97,26 @@ irm https://raw.githubusercontent.com/SynapticFour/ga4gh-infra/main/scripts/inst
 What happens:
 
 1. The script detects your OS/CPU, downloads the matching `ga4gh-infra` release tarball, and **verifies its SHA-256 checksum** (installs without checksums, including `v0.1.0`, are refused).
-2. Config is written to `~/.config/ga4gh-infra/` (SQLite for visa-registry).
-3. RS256 signing keys are generated under `secrets/` when missing.
-4. An `env` file is created with bootstrap secrets and database URLs.
+2. The configuration is written to `~/.config/ga4gh-infra/all-in-one.toml`. Everything is stored in SQLite files beside it. No PostgreSQL.
+3. Signing keys are made under `secrets/`, and new random secrets in `env` (Windows: `env.ps1`), readable for you only.
 
-Start the stack:
+Start it:
 
 ```bash
-source ~/.config/ga4gh-infra/env   # edit secrets first
-ga4gh-infra all-in-one --config ~/.config/ga4gh-infra/all-in-one.toml
+source ~/.config/ga4gh-infra/env
+~/.local/bin/ga4gh-infra all-in-one --africa --config ~/.config/ga4gh-infra/all-in-one.toml
 ```
 
-**Note:** Service-registry still expects PostgreSQL at `SERVICE_REGISTRY_DATABASE_URL`. For a fully containerized demo without local Postgres, use `make up-sqlite` instead.
+Windows:
+
+```powershell
+. "$HOME\.config\ga4gh-infra\env.ps1"
+& "$env:LOCALAPPDATA\Programs\ga4gh-infra\ga4gh-infra.exe" all-in-one --africa --config "$HOME\.config\ga4gh-infra\all-in-one.toml"
+```
+
+Open http://localhost:8180/login. You should see `Authentication successful.` The services listen on this computer only, on ports 8180 to 8190, so Ferrum can use 8080.
+
+A built-in demo identity provider signs everybody in as the same person. For real people, name your own under `[[broker.upstream_idps]]` and set `embedded_mock_idp = false`.
 
 ---
 
@@ -124,7 +132,7 @@ Prebuilt release binaries include ARM Linux targets:
 On the Pi:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/SynapticFour/ga4gh-infra/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/SynapticFour/ga4gh-infra/main/scripts/install.sh | bash
 ```
 
 The install script selects the correct asset automatically. Prefer **64-bit Raspberry Pi OS** for best performance.

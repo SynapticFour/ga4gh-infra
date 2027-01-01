@@ -17,12 +17,9 @@ Resource-constrained and offline-first deployment profile for the GA4GH **identi
 The field board, when this plane sits next to Ferrum, is a Raspberry Pi 5, 8 GB, 64-bit, data on USB SSD or NVMe (Ferrum ADR-026). The all-in-one process itself is small. The board is still that Pi, because Ferrum’s share of the 8 GB is 3072 MB.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/SynapticFour/ga4gh-infra/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/SynapticFour/ga4gh-infra/main/scripts/install.sh | bash
 source ~/.config/ga4gh-infra/env
-ga4gh-infra keygen --output-dir ~/.config/ga4gh-infra/secrets
-cp config/all-in-one.africa.toml.example ~/.config/ga4gh-infra/all-in-one.toml
-# Edit {{CONFIG_DIR}} placeholders or use install.sh output
-ga4gh-infra all-in-one --config ~/.config/ga4gh-infra/all-in-one.toml --africa
+~/.local/bin/ga4gh-infra all-in-one --africa --config ~/.config/ga4gh-infra/all-in-one.toml
 ```
 
 Verify:

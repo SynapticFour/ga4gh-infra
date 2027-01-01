@@ -28,7 +28,8 @@ $ConfigDir = if ($env:GA4GH_INFRA_CONFIG_DIR) {
 } else {
     Join-Path $env:USERPROFILE ".config\ga4gh-infra"
 }
-$RawBase = "https://raw.githubusercontent.com/$Repo/main"
+$Ref = if ($env:GA4GH_INFRA_REF) { $env:GA4GH_INFRA_REF } else { "main" }
+$RawBase = "https://raw.githubusercontent.com/$Repo/$Ref"
 
 function Write-Step($Message) {
     Write-Host "==> $Message"
@@ -89,18 +90,28 @@ function Install-Binary {
 function Install-Config {
     $secretsDir = Join-Path $ConfigDir "secrets"
     New-Item -ItemType Directory -Path $secretsDir -Force | Out-Null
+    New-Item -ItemType Directory -Path (Join-Path $ConfigDir "data") -Force | Out-Null
 
     $configPath = Join-Path $ConfigDir "all-in-one.toml"
     if (-not (Test-Path $configPath)) {
         Write-Step "Writing $configPath"
-        $template = (Invoke-WebRequest -Uri "$RawBase/config/all-in-one.native.toml.example").Content
-        $template.Replace("{{CONFIG_DIR}}", $ConfigDir.Replace("\", "/")) | Set-Content -Path $configPath -Encoding UTF8
+        $template = (Invoke-WebRequest -UseBasicParsing -Uri "$RawBase/config/all-in-one.africa.toml.example").Content
+        # Without the byte order mark that Set-Content writes: a TOML file must not begin with one.
+        [IO.File]::WriteAllText($configPath, $template.Replace("{{CONFIG_DIR}}", $ConfigDir.Replace("\", "/")))
     }
 
-    $envPath = Join-Path $ConfigDir "env"
+    $envPath = Join-Path $ConfigDir "env.ps1"
     if (-not (Test-Path $envPath)) {
-        Write-Step "Writing $envPath"
-        Invoke-WebRequest -Uri "$RawBase/config/env.native.example" -OutFile $envPath
+        Write-Step "Writing $envPath with new secrets"
+        $random = [Security.Cryptography.RandomNumberGenerator]::Create()
+        $lines = @("# Secrets of this installation, made by install.ps1. Do not share.")
+        foreach ($name in "BROKER_COOKIE_SECRET", "MOCK_IDP_CLIENT_SECRET", "REGISTRY_BOOTSTRAP_API_KEY",
+            "ADS_DAC_API_KEY", "SERVICE_REGISTRY_REGISTRATION_KEY", "AGREEMENT_REGISTRATION_KEY") {
+            $bytes = New-Object byte[] 32
+            $random.GetBytes($bytes)
+            $lines += "`$env:$name = '" + [BitConverter]::ToString($bytes).Replace("-", "").ToLower() + "'"
+        }
+        [IO.File]::WriteAllLines($envPath, [string[]]$lines)
     }
 }
 
@@ -108,6 +119,8 @@ function Generate-Keys {
     Write-Step "Generating signing keys (when missing)"
     $binary = Join-Path $InstallDir "ga4gh-infra.exe"
     & $binary keygen --output-dir (Join-Path $ConfigDir "secrets")
+    $mock = Join-Path $ConfigDir "secrets\mock_idp_rs256.pem"
+    if (-not (Test-Path $mock)) { & $binary keygen --output $mock }
 }
 
 $tag = Get-ReleaseTag
@@ -121,11 +134,12 @@ Write-Host @"
 ga4gh-infra installed to $InstallDir\ga4gh-infra.exe
 Configuration directory: $ConfigDir
 
-Next steps:
-  1. Add $InstallDir to your PATH if needed.
-  2. Edit $ConfigDir\env (secrets and SERVICE_REGISTRY_DATABASE_URL).
-  3. ga4gh-infra all-in-one --config $ConfigDir\all-in-one.toml
+Start it:
+  . "$ConfigDir\env.ps1"
+  & "$InstallDir\ga4gh-infra.exe" all-in-one --africa --config "$ConfigDir\all-in-one.toml"
 
-For a PostgreSQL-free demo stack, use Docker instead (see justfile / docker/README.md).
+Sign in:  http://localhost:8180/login   (this computer only)
+A built-in demo identity provider signs everybody in as the same person. For real people,
+name your own in all-in-one.toml: [[broker.upstream_idps]], and embedded_mock_idp = false.
 
 "@

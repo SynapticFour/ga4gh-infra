@@ -4,6 +4,24 @@ Identity-plane hardening for institute production. From `ga4gh-infra-v0.2.13` th
 
 ## [Unreleased]
 
+### Fixed
+
+Found on 2027-01-01 by following the guides on an empty computer. CI now does it on Linux, macOS
+and Windows on every pull request (`native-install.yml`).
+
+- **The installation without Docker starts.** The guide piped the script into `sh`, where it
+  stopped at its third line on Debian and Ubuntu; with bash it ended with an error after the
+  installation; and the configuration it wrote asked for an identity provider on port 9000 that
+  nothing started. It now writes the configuration with the built-in demo identity provider, and
+  SQLite for everything.
+- **Every installation gets its own secrets.** The file `env` held the same published words for
+  everybody, was readable for all accounts of the computer, and did not export them. It now holds
+  random ones, for the owner only.
+- In the field configuration the broker looked for the visa keys at port 8081 and not 8181, and
+  dropped every visa.
+- `install.sh` no longer asks the GitHub API for the newest version (60 requests an hour for
+  everybody behind one address).
+
 ### Security
 
 - **The agreement registry registers a policy profile only with a key.** `POST /profiles` took
