@@ -4,6 +4,15 @@ Identity-plane hardening for institute production. From `ga4gh-infra-v0.2.13` th
 
 ## [Unreleased]
 
+### Security
+
+- **The agreement registry registers a policy profile only with a key.** `POST /profiles` took
+  one from anybody who reached the service, and could replace an existing one, which changes what
+  `/compatibility-check` answers. It now wants `X-API-Key` with the value of
+  `AGREEMENT_REGISTRATION_KEY`, and is closed (403) while that is not set. Nothing in this
+  repository registers profiles that way, and in the Compose files the port listens on this
+  computer only.
+
 ## [ga4gh-infra-v0.2.19] - 2026-12-30
 
 Image tags are `:0.2.19`. Crate `version` is `0.2.19`.

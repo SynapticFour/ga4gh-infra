@@ -1,3 +1,4 @@
+# POST /profiles needs X-API-Key with the value of AGREEMENT_REGISTRATION_KEY. Not set = closed.
 [server]
 host = "0.0.0.0"
 port = 8086

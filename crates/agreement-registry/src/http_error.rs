@@ -18,6 +18,10 @@ pub enum AgreementRegistryHttpError {
     Config(String),
     #[error("invalid request: {0}")]
     BadRequest(String),
+    #[error("registration key missing or wrong")]
+    Unauthorized,
+    #[error("registration is closed: AGREEMENT_REGISTRATION_KEY is not set")]
+    Closed,
 }
 
 #[derive(Debug, Serialize)]
@@ -32,6 +36,8 @@ impl AgreementRegistryHttpError {
             Self::Registry(AgreementRegistryError::InvalidInput(_)) | Self::BadRequest(_) => {
                 StatusCode::BAD_REQUEST
             }
+            Self::Unauthorized => StatusCode::UNAUTHORIZED,
+            Self::Closed => StatusCode::FORBIDDEN,
             Self::Registry(AgreementRegistryError::Parse(_)) | Self::Config(_) => {
                 StatusCode::INTERNAL_SERVER_ERROR
             }
@@ -42,6 +48,7 @@ impl AgreementRegistryHttpError {
         match self {
             Self::Registry(err) => err.to_string(),
             Self::BadRequest(message) => message.clone(),
+            Self::Unauthorized | Self::Closed => self.to_string(),
             Self::Config(_) => "An internal error occurred".to_string(),
         }
     }
