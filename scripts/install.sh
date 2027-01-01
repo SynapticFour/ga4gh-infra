@@ -1,21 +1,26 @@
 #!/usr/bin/env bash
 # Install the ga4gh-infra all-in-one binary and default native configuration.
 #
-#   curl -fsSL https://raw.githubusercontent.com/<org>/ga4gh-infra/main/scripts/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/<org>/ga4gh-infra/main/scripts/install.sh | bash
 #
 # Environment:
 #   GA4GH_INFRA_REPO   GitHub repo (default: SynapticFour/ga4gh-infra)
 #   GA4GH_INFRA_VERSION  Release tag version without v prefix (default: latest)
 #   GA4GH_INFRA_INSTALL_DIR  Binary install directory (default: ~/.local/bin)
+#   GA4GH_INFRA_REF          Branch or commit for the configuration template (default: main)
 #   GA4GH_INFRA_CONFIG_DIR   Config directory (default: ~/.config/ga4gh-infra)
 
+if [ -z "${BASH_VERSION:-}" ]; then
+    echo "install.sh: this script needs bash: curl -fsSL <address> | bash" >&2
+    exit 1
+fi
 set -euo pipefail
 
 REPO="${GA4GH_INFRA_REPO:-SynapticFour/ga4gh-infra}"
 VERSION="${GA4GH_INFRA_VERSION:-}"
 INSTALL_DIR="${GA4GH_INFRA_INSTALL_DIR:-${HOME}/.local/bin}"
 CONFIG_DIR="${GA4GH_INFRA_CONFIG_DIR:-${HOME}/.config/ga4gh-infra}"
-RAW_BASE="https://raw.githubusercontent.com/${REPO}/main"
+RAW_BASE="https://raw.githubusercontent.com/${REPO}/${GA4GH_INFRA_REF:-main}"
 
 log() {
     printf '==> %s\n' "$*"
@@ -67,10 +72,8 @@ resolve_version() {
         printf 'ga4gh-infra-v%s\n' "${VERSION}"
         return
     fi
-    need_cmd curl
-    curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" \
-        | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' \
-        | head -n1
+    # The page and not the API: the API answers 60 questions an hour for everybody behind one address.
+    curl -fsSL -o /dev/null -w '%{url_effective}' "https://github.com/${REPO}/releases/latest" | sed 's|.*/||'
 }
 
 download_binary() {
@@ -79,7 +82,8 @@ download_binary() {
     local asset="ga4gh-infra-${target}"
     local url="https://github.com/${REPO}/releases/download/${tag}/${asset}.tar.gz"
     local checksum_url="${url}.sha256"
-    local tmp expected actual
+    local expected actual
+    # Not local: the trap runs after this function has ended.
     tmp="$(mktemp -d)"
     trap 'rm -rf "${tmp}"' EXIT
 
@@ -105,14 +109,15 @@ download_binary() {
     install -m 755 "${tmp}/${asset}" "${INSTALL_DIR}/ga4gh-infra"
 }
 
+secret() { od -An -N32 -tx1 /dev/urandom | tr -d ' \n'; }
+
 write_config() {
-    local template_url="${RAW_BASE}/config/all-in-one.native.toml.example"
-    local env_url="${RAW_BASE}/config/env.native.example"
-    mkdir -p "${CONFIG_DIR}/secrets"
+    mkdir -p "${CONFIG_DIR}/secrets" "${CONFIG_DIR}/data"
+    chmod 700 "${CONFIG_DIR}"
 
     if [ ! -f "${CONFIG_DIR}/all-in-one.toml" ]; then
         log "Writing ${CONFIG_DIR}/all-in-one.toml"
-        curl -fsSL "${template_url}" \
+        curl -fsSL "${RAW_BASE}/config/all-in-one.africa.toml.example" \
             | sed "s|{{CONFIG_DIR}}|${CONFIG_DIR}|g" \
             > "${CONFIG_DIR}/all-in-one.toml"
     else
@@ -120,14 +125,24 @@ write_config() {
     fi
 
     if [ ! -f "${CONFIG_DIR}/env" ]; then
-        log "Writing ${CONFIG_DIR}/env"
-        curl -fsSL "${env_url}" > "${CONFIG_DIR}/env"
+        log "Writing ${CONFIG_DIR}/env with new secrets"
+        (
+            umask 077
+            echo "# Secrets of this installation, made by install.sh. Do not share."
+            for name in BROKER_COOKIE_SECRET MOCK_IDP_CLIENT_SECRET REGISTRY_BOOTSTRAP_API_KEY \
+                ADS_DAC_API_KEY SERVICE_REGISTRY_REGISTRATION_KEY AGREEMENT_REGISTRATION_KEY; do
+                echo "export ${name}=$(secret)"
+            done
+        ) > "${CONFIG_DIR}/env"
+        chmod 600 "${CONFIG_DIR}/env"
     fi
 }
 
 generate_keys() {
     log "Generating signing keys (when missing)"
     "${INSTALL_DIR}/ga4gh-infra" keygen --output-dir "${CONFIG_DIR}/secrets"
+    [ -f "${CONFIG_DIR}/secrets/mock_idp_rs256.pem" ] ||
+        "${INSTALL_DIR}/ga4gh-infra" keygen --output "${CONFIG_DIR}/secrets/mock_idp_rs256.pem"
 }
 
 main() {
@@ -150,16 +165,13 @@ main() {
 ga4gh-infra installed to ${INSTALL_DIR}/ga4gh-infra
 Configuration directory: ${CONFIG_DIR}
 
-Next steps:
-  1. Add ${INSTALL_DIR} to your PATH if needed.
-  2. Edit ${CONFIG_DIR}/env (secrets and SERVICE_REGISTRY_DATABASE_URL).
-  3. source ${CONFIG_DIR}/env
-  4. ga4gh-infra all-in-one --config ${CONFIG_DIR}/all-in-one.toml
+Start it:
+  source ${CONFIG_DIR}/env
+  ${INSTALL_DIR}/ga4gh-infra all-in-one --africa --config ${CONFIG_DIR}/all-in-one.toml
 
-For a PostgreSQL-free demo stack, use Docker instead:
-  just up-sqlite
-
-Raspberry Pi: use 64-bit Raspberry Pi OS (aarch64) or 32-bit armv7 — install.sh selects the matching release asset automatically.
+Sign in:  http://localhost:8180/login   (this computer only)
+A built-in demo identity provider signs everybody in as the same person. For real people,
+name your own in all-in-one.toml: [[broker.upstream_idps]], and embedded_mock_idp = false.
 
 EOF
 }

@@ -8,19 +8,14 @@ How to run `ga4gh-infra` in common environments.
 
 **Approach:**
 
-1. Install via [`GETTING-STARTED.md`](GETTING-STARTED.md) native path, or build from source:
-   ```bash
-   cargo build --release -p ga4gh-infra-cli
-   ```
-2. Use [`config/all-in-one.native.toml.example`](../config/all-in-one.native.toml.example) with SQLite for visa-registry.
-3. Generate keys: `ga4gh-infra keygen --output-dir ~/.config/ga4gh-infra/secrets`
-4. Run: `ga4gh-infra all-in-one --config ~/.config/ga4gh-infra/all-in-one.toml`
+1. Install and start as in [`GETTING-STARTED.md`](GETTING-STARTED.md#path-2-native-binary-all-in-one), or build from source with `cargo build --release -p ga4gh-infra-cli`.
+2. The installer writes [`config/all-in-one.africa.toml.example`](../config/all-in-one.africa.toml.example) with a built-in demo identity provider. With one of your own: [`config/all-in-one.native.toml.example`](../config/all-in-one.native.toml.example).
 
 Optionally add an `[admin_ui]` section to the all-in-one TOML to co-start the dashboard on port **8095** — see [admin-ui/configuration.md](admin-ui/configuration.md).
 
 **Field board:** Raspberry Pi 5, 8 GB, 64-bit OS (Ferrum ADR-026). Prebuilt `aarch64` binaries: [GETTING-STARTED.md](GETTING-STARTED.md). The `armv7` binary is a compile target for older 32-bit boards and is not the field board.
 
-**Limitations:** Service-registry still needs PostgreSQL unless you use Docker `just up-sqlite` instead. Not suitable for multi-user production load on SQLite.
+**Limitations:** Not suitable for multi-user production load on SQLite.
 
 ---
 

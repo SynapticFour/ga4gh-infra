@@ -1,9 +1,7 @@
 # Native all-in-one config for `ga4gh-infra all-in-one` (desktop / no Docker).
-# Installed by scripts/install.sh to ~/.config/ga4gh-infra/all-in-one.toml
-# with {{CONFIG_DIR}} replaced by the absolute config directory path.
-#
-# Visa assertions use SQLite. Service registry still expects PostgreSQL at
-# SERVICE_REGISTRY_DATABASE_URL (see env.example in the same directory).
+# For an identity provider of your own: change [[broker.upstream_idps]] and replace
+# {{CONFIG_DIR}} by the absolute path of the configuration folder. To try it without one,
+# use all-in-one.africa.toml.example; scripts/install.sh writes that one.
 
 [broker.server]
 host = "127.0.0.1"

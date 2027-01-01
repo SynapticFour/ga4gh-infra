@@ -1,4 +1,5 @@
-# Africa-mode all-in-one configuration for Raspberry Pi and field labs.
+# The whole plane in one process, on this computer only: laptop, Raspberry Pi, field lab.
+# scripts/install.sh and install.ps1 write it to ~/.config/ga4gh-infra/all-in-one.toml.
 # Usage:
 #   ga4gh-infra all-in-one --config config/all-in-one.africa.toml --africa
 # Or:
@@ -13,7 +14,7 @@ embedded_mock_idp = true
 allow_insecure_demo = true
 mock_idp_host = "127.0.0.1"
 mock_idp_port = 9000
-data_dir = "~/.config/ga4gh-infra/data"
+data_dir = "{{CONFIG_DIR}}/data"
 jwks_cache_ttl_seconds = 600
 
 [broker.server]
@@ -55,7 +56,7 @@ sync_api_key_env = "ADS_DAC_API_KEY"
 # are dropped too, so a second visa source needs this off.
 [broker.token_claims]
 verify_embedded_visas = true
-jwks_url = "http://127.0.0.1:8081/jwks.json"
+jwks_url = "http://127.0.0.1:8181/jwks.json"
 
 [visa_registry.server]
 host = "127.0.0.1"
