@@ -4,6 +4,10 @@ Identity-plane hardening for institute production. From `ga4gh-infra-v0.2.13` th
 
 ## [Unreleased]
 
+## [ga4gh-infra-v0.2.20] - 2027-01-02
+
+Image tags are `:0.2.20`. Crate `version` is `0.2.20`.
+
 ### Fixed
 
 Found on 2027-01-01 by following the guides on an empty computer. CI now does it on Linux, macOS
