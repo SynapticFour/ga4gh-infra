@@ -5,7 +5,11 @@
     "version": "0.2.13",
     "description": "HTTP interface of the agreement registry: agreement templates, policy profiles, DUO compatibility checks, and the decision records those checks store. This document lists the routes the registry registers."
   },
-  "servers": [{ "url": "/" }],
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
   "paths": {
     "/templates": {
       "get": {
@@ -17,11 +21,15 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["templates"],
+                  "required": [
+                    "templates"
+                  ],
                   "properties": {
                     "templates": {
                       "type": "array",
-                      "items": { "$ref": "#/components/schemas/AgreementTemplate" }
+                      "items": {
+                        "$ref": "#/components/schemas/AgreementTemplate"
+                      }
                     }
                   }
                 }
@@ -35,13 +43,24 @@
       "get": {
         "summary": "Fetch one agreement template",
         "parameters": [
-          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
         ],
         "responses": {
           "200": {
             "description": "The template.",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/AgreementTemplate" } }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgreementTemplate"
+                }
+              }
             }
           }
         }
@@ -55,7 +74,12 @@
             "description": "Registered policy profiles.",
             "content": {
               "application/json": {
-                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/PolicyProfile" } }
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PolicyProfile"
+                  }
+                }
               }
             }
           }
@@ -63,18 +87,37 @@
       },
       "post": {
         "summary": "Register a policy profile",
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/PolicyProfile" } }
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyProfile"
+              }
+            }
           }
         },
         "responses": {
           "200": {
             "description": "The stored profile.",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/PolicyProfile" } }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyProfile"
+                }
+              }
             }
+          },
+          "401": {
+            "description": "Registration key missing or wrong."
+          },
+          "403": {
+            "description": "No registration key is configured, so nobody can register."
           }
         }
       }
@@ -83,13 +126,24 @@
       "get": {
         "summary": "Fetch one policy profile",
         "parameters": [
-          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
         ],
         "responses": {
           "200": {
             "description": "The profile.",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/PolicyProfile" } }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyProfile"
+                }
+              }
             }
           }
         }
@@ -104,10 +158,17 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["requester_profile_id", "dataset_profile_id"],
+                "required": [
+                  "requester_profile_id",
+                  "dataset_profile_id"
+                ],
                 "properties": {
-                  "requester_profile_id": { "type": "string" },
-                  "dataset_profile_id": { "type": "string" }
+                  "requester_profile_id": {
+                    "type": "string"
+                  },
+                  "dataset_profile_id": {
+                    "type": "string"
+                  }
                 }
               }
             }
@@ -117,7 +178,11 @@
           "200": {
             "description": "DUO-level compatibility result. A decision record is stored.",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/CompatibilityCheckResult" } }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompatibilityCheckResult"
+                }
+              }
             }
           }
         }
@@ -130,7 +195,9 @@
           {
             "name": "profile_id",
             "in": "query",
-            "schema": { "type": "string" },
+            "schema": {
+              "type": "string"
+            },
             "description": "When set, keep records whose requester or dataset profile id matches."
           }
         ],
@@ -141,11 +208,15 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["decisions"],
+                  "required": [
+                    "decisions"
+                  ],
                   "properties": {
                     "decisions": {
                       "type": "array",
-                      "items": { "$ref": "#/components/schemas/DecisionRecord" }
+                      "items": {
+                        "$ref": "#/components/schemas/DecisionRecord"
+                      }
                     }
                   }
                 }
@@ -161,7 +232,13 @@
         "responses": {
           "200": {
             "description": "Service metadata for this registry.",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ServiceInfo" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceInfo"
+                }
+              }
+            }
           }
         }
       }
@@ -172,7 +249,13 @@
         "responses": {
           "200": {
             "description": "Process is serving.",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Health" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
           }
         }
       }
@@ -180,13 +263,21 @@
     "/openapi.json": {
       "get": {
         "summary": "This OpenAPI document",
-        "responses": { "200": { "description": "OpenAPI 3 JSON." } }
+        "responses": {
+          "200": {
+            "description": "OpenAPI 3 JSON."
+          }
+        }
       }
     },
     "/docs": {
       "get": {
         "summary": "Swagger UI for this document",
-        "responses": { "200": { "description": "HTML page that loads /openapi.json." } }
+        "responses": {
+          "200": {
+            "description": "HTML page that loads /openapi.json."
+          }
+        }
       }
     }
   },
@@ -194,102 +285,270 @@
     "schemas": {
       "DuoCodeAssertion": {
         "type": "object",
-        "required": ["code"],
+        "required": [
+          "code"
+        ],
         "properties": {
-          "code": { "type": "string" },
-          "modifier_value": { "type": "string" },
-          "rationale": { "type": "string" }
+          "code": {
+            "type": "string"
+          },
+          "modifier_value": {
+            "type": "string"
+          },
+          "rationale": {
+            "type": "string"
+          }
         }
       },
       "PolicyProfile": {
         "type": "object",
-        "required": ["id", "owner", "duo_codes", "version", "effective_date"],
+        "required": [
+          "id",
+          "owner",
+          "duo_codes",
+          "version",
+          "effective_date"
+        ],
         "properties": {
-          "id": { "type": "string" },
-          "owner": { "type": "string" },
-          "duo_codes": { "type": "array", "items": { "$ref": "#/components/schemas/DuoCodeAssertion" } },
-          "based_on_template": { "type": "string" },
-          "version": { "type": "string" },
-          "effective_date": { "type": "string", "format": "date-time" },
-          "source_document_ref": { "type": "string" },
-          "visa_types": { "type": "array", "items": { "type": "string" } }
+          "id": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "duo_codes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DuoCodeAssertion"
+            }
+          },
+          "based_on_template": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "effective_date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source_document_ref": {
+            "type": "string"
+          },
+          "visa_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
         }
       },
       "AgreementTemplate": {
         "type": "object",
-        "required": ["id", "name", "version", "description", "required_duo_codes", "is_illustrative"],
+        "required": [
+          "id",
+          "name",
+          "version",
+          "description",
+          "required_duo_codes",
+          "is_illustrative"
+        ],
         "properties": {
-          "id": { "type": "string" },
-          "name": { "type": "string" },
-          "version": { "type": "string" },
-          "description": { "type": "string" },
-          "required_duo_codes": { "type": "array", "items": { "type": "string" } },
-          "allowed_duo_codes": { "type": "array", "items": { "type": "string" } },
-          "required_visa_types": { "type": "array", "items": { "type": "string" } },
-          "reference_url": { "type": "string" },
-          "is_illustrative": { "type": "boolean" }
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "required_duo_codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "allowed_duo_codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "required_visa_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reference_url": {
+            "type": "string"
+          },
+          "is_illustrative": {
+            "type": "boolean"
+          }
         }
       },
       "CompatibilityCheckResult": {
         "type": "object",
-        "required": ["compatible", "decision_record_id"],
+        "required": [
+          "compatible",
+          "decision_record_id"
+        ],
         "properties": {
-          "compatible": { "type": "boolean" },
-          "matched_template": { "type": "string" },
-          "satisfied_codes": { "type": "array", "items": { "type": "string" } },
-          "unsatisfied_codes": { "type": "array", "items": { "type": "string" } },
-          "conditions": { "type": "array", "items": { "type": "string" } },
-          "decision_record_id": { "type": "string" }
+          "compatible": {
+            "type": "boolean"
+          },
+          "matched_template": {
+            "type": "string"
+          },
+          "satisfied_codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unsatisfied_codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "decision_record_id": {
+            "type": "string"
+          }
         }
       },
       "DecisionRecord": {
         "type": "object",
-        "required": ["id", "requester_profile_id", "dataset_profile_id", "result", "checked_at"],
+        "required": [
+          "id",
+          "requester_profile_id",
+          "dataset_profile_id",
+          "result",
+          "checked_at"
+        ],
         "properties": {
-          "id": { "type": "string" },
-          "requester_profile_id": { "type": "string" },
-          "dataset_profile_id": { "type": "string" },
-          "result": { "$ref": "#/components/schemas/CompatibilityCheckResult" },
-          "checked_at": { "type": "string", "format": "date-time" },
-          "checked_by": { "type": "string" }
+          "id": {
+            "type": "string"
+          },
+          "requester_profile_id": {
+            "type": "string"
+          },
+          "dataset_profile_id": {
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/CompatibilityCheckResult"
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "checked_by": {
+            "type": "string"
+          }
         }
       },
       "ServiceInfo": {
         "type": "object",
-        "required": ["id", "name", "type", "organization", "version"],
+        "required": [
+          "id",
+          "name",
+          "type",
+          "organization",
+          "version"
+        ],
         "properties": {
-          "id": { "type": "string" },
-          "name": { "type": "string" },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
           "type": {
             "type": "object",
-            "required": ["group", "artifact", "version"],
+            "required": [
+              "group",
+              "artifact",
+              "version"
+            ],
             "properties": {
-              "group": { "type": "string" },
-              "artifact": { "type": "string" },
-              "version": { "type": "string" }
+              "group": {
+                "type": "string"
+              },
+              "artifact": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              }
             }
           },
           "organization": {
             "type": "object",
-            "required": ["name", "url"],
+            "required": [
+              "name",
+              "url"
+            ],
             "properties": {
-              "name": { "type": "string" },
-              "url": { "type": "string" },
-              "contactUrl": { "type": "string" }
+              "name": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "contactUrl": {
+                "type": "string"
+              }
             }
           },
-          "version": { "type": "string" },
-          "description": { "type": "string" },
-          "documentationUrl": { "type": "string" },
-          "createdAt": { "type": "string" },
-          "updatedAt": { "type": "string" },
-          "environment": { "type": "string" }
+          "version": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "documentationUrl": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "environment": {
+            "type": "string"
+          }
         }
       },
       "Health": {
         "type": "object",
-        "required": ["status"],
-        "properties": { "status": { "type": "string" } }
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "apiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key"
       }
     }
   }

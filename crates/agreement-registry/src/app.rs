@@ -20,12 +20,25 @@ use crate::registry::InMemoryRegistry;
 pub struct AppState {
     pub config: AgreementRegistryConfig,
     pub registry: Arc<RwLock<InMemoryRegistry>>,
+    /// Opens `POST /profiles`. Without it nobody can register a profile.
+    pub registration_key: Option<String>,
 }
+
+/// Environment variable with the key for `POST /profiles`.
+pub const REGISTRATION_KEY_ENV: &str = "AGREEMENT_REGISTRATION_KEY";
 
 impl AppState {
     pub fn initialize(
         config: AgreementRegistryConfig,
     ) -> Result<Arc<Self>, AgreementRegistryHttpError> {
+        let registration_key = std::env::var(REGISTRATION_KEY_ENV)
+            .ok()
+            .filter(|key| !key.trim().is_empty());
+        ga4gh_http::reject_published_secrets(
+            &config.server.environment,
+            [(REGISTRATION_KEY_ENV, registration_key.clone())],
+        )
+        .map_err(AgreementRegistryHttpError::Config)?;
         let mut registry = InMemoryRegistry::new()
             .with_seed_templates()
             .map_err(AgreementRegistryHttpError::Registry)?;
@@ -33,6 +46,7 @@ impl AppState {
         Ok(Arc::new(Self {
             config,
             registry: Arc::new(RwLock::new(registry)),
+            registration_key,
         }))
     }
 }
