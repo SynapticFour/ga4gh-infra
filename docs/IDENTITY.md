@@ -22,7 +22,7 @@ Compose defaults **generate** RSA PEMs under `docker/secrets/` (gitignored). Lap
 
 ## License (open-core)
 
-This repo is **Apache-2.0**. That is intentional: an institute can run this relying-party broker, Passports, DUO, and ADS without buying a closed ga4gh-infra SKU. The broker does not replace the institute identity provider. What Synaptic Four sells is Ferrum / Solum / BRA licenses and optional support.
+This repo is **Apache-2.0**. That is intentional: an institute can run this relying-party broker, Passports, DUO, and ADS without buying a closed ga4gh-infra SKU. The broker does not replace the institute identity provider. Ferrum and the BioResearch Assistant are Apache-2.0 as well. Solum is under the Business Source License 1.1. What Synaptic Four sells is setup, support and development, and licences for Solum.
 
 From **`ga4gh-infra-v0.2.13`** the crate `version` matches the stack tag, because service-info reports `CARGO_PKG_VERSION`. Through `0.2.12` the crates stayed at `0.1.0` while the image tag moved. See [versioning.md](versioning.md).
 
