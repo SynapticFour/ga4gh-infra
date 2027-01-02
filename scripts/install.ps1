@@ -49,8 +49,11 @@ function Get-ReleaseTag {
     if ($Version) {
         return "ga4gh-infra-v$Version"
     }
-    $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest"
-    return $release.tag_name
+    # The page and not the API: the API answers 60 questions an hour for everybody behind one address.
+    $request = [Net.WebRequest]::Create("https://github.com/$Repo/releases/latest")
+    $request.Method = "HEAD"
+    $response = $request.GetResponse()
+    try { return $response.ResponseUri.Segments[-1] } finally { $response.Close() }
 }
 
 function Install-Binary {
